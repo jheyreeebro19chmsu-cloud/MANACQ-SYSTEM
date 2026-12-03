@@ -1,0 +1,10 @@
+{
+  "description": "Supports Filipino graduate students in managing research progress and enhancing publication readiness through a secure, user-friendly information system.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

@@ -1,0 +1,163 @@
+"""End-to-end FastAPI test suite for GRPMIS backend (runs against an isolated temp SQLite DB)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+# Point SQLite to an isolated temp file and disable Supabase for deterministic local testing
+_tmp_dir = tempfile.mkdtemp(prefix="grpmis_test_")
+os.environ["GRPMIS_DB_PATH"] = str(Path(_tmp_dir) / "test_grpmis.db")
+os.environ["SUPABASE_URL"] = ""
+os.environ["SUPABASE_KEY"] = ""
+os.environ["GRPMIS_SECRET_KEY"] = "test-secret-key-for-ci"
+
+BACKEND_DIR = Path(__file__).resolve().parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from fastapi.testclient import TestClient  # noqa: E402
+from app.main import app  # noqa: E402
+
+
+def run_tests() -> None:
+    with TestClient(app) as client:
+        # 1. Health check
+        res = client.get("/api/health")
+        assert res.status_code == 200, res.text
+        assert res.json()["status"] == "ok"
+        assert res.json()["database"] == "sqlite"
+
+        # 2. Unauthorized dashboard rejection
+        res = client.get("/api/dashboard")
+        assert res.status_code == 401
+
+        # 3. First login sets PBKDF2 password hash
+        email = "researcher.test@chmsu.edu.ph"
+        res = client.post("/api/auth/login", json={"email": email, "password": "SecurePassword123!"})
+        assert res.status_code == 200, res.text
+        token = res.json()["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # 4. Wrong password rejected with 401
+        bad_login = client.post("/api/auth/login", json={"email": email, "password": "WrongPassword"})
+        assert bad_login.status_code == 401, "Expected 401 for wrong password"
+
+        # 5. Correct password succeeds
+        ok_login = client.post("/api/auth/login", json={"email": email, "password": "SecurePassword123!"})
+        assert ok_login.status_code == 200
+
+        # 6. Dashboard loads seeded records
+        dash = client.get("/api/dashboard", headers=headers).json()
+        assert len(dash["research_topics"]) >= 4
+        assert len(dash["publications"]) >= 4
+        assert len(dash["milestones"]) >= 7
+        assert len(dash["feedback"]) >= 4
+        assert len(dash["reports"]) >= 3
+
+        # 7. Research Topic CRUD + 404 check
+        created = client.post(
+            "/api/topics",
+            headers=headers,
+            json={
+                "title": "Test Adaptive STEM Study",
+                "category": "Thesis",
+                "adviser": "Dr. Roberto Reyes",
+                "ethics_code": "CHMSU-REC-2026-999",
+                "abstract": "Testing topic creation.",
+                "phase": "Proposal",
+                "progress": 25,
+            },
+        )
+        assert created.status_code == 200, created.text
+        topic_id = created.json()["research_topics"][0]["id"]
+
+        updated = client.patch(
+            f"/api/topics/{topic_id}",
+            headers=headers,
+            json={"phase": "Data Collection", "progress": 60},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["research_topics"][0]["progress"] == 60
+
+        deleted = client.delete(f"/api/topics/{topic_id}", headers=headers)
+        assert deleted.status_code == 200
+        assert client.delete("/api/topics/999999", headers=headers).status_code == 404
+
+        # 8. Publications CRUD & readiness recalculation
+        pub_res = client.post(
+            "/api/publications",
+            headers=headers,
+            json={
+                "title": "Test Manuscript",
+                "journal": "Test Journal",
+                "authors": "Test Author",
+                "manuscript_type": "Journal Article",
+                "status": "Drafting",
+                "target_date": "2026-12-30",
+                "doi": "",
+                "checks": [True, True, False, False, False],
+            },
+        )
+        assert pub_res.status_code == 200
+        pub_id = pub_res.json()["publications"][0]["id"]
+        assert client.patch(f"/api/publications/{pub_id}", headers=headers, json={"status": "Submitted"}).status_code == 200
+        assert client.delete(f"/api/publications/{pub_id}", headers=headers).status_code == 200
+        assert client.delete("/api/publications/999999", headers=headers).status_code == 404
+
+        # 9. Milestones create, toggle, delete, 404
+        ms_res = client.post(
+            "/api/milestones",
+            headers=headers,
+            json={"date": "29", "month": "DEC", "title": "Final Defense", "meta": "Room 101", "status": "Priority"},
+        )
+        assert ms_res.status_code == 200
+        ms_id = ms_res.json()["milestones"][-1]["id"]
+        assert client.post(f"/api/milestones/{ms_id}/toggle", headers=headers).status_code == 200
+        assert client.delete(f"/api/milestones/{ms_id}", headers=headers).status_code == 200
+        assert client.post("/api/milestones/999999/toggle", headers=headers).status_code == 404
+
+        # 10. Feedback create, reply, delete
+        fb_res = client.post(
+            "/api/feedback",
+            headers=headers,
+            json={"adviser_name": "Dr. Andrea Lim", "comment": "Check Table 2", "section": "Chapter 4"},
+        )
+        assert fb_res.status_code == 200
+        fb_id = fb_res.json()["feedback"][0]["id"]
+        rep_res = client.post(f"/api/feedback/{fb_id}/reply", headers=headers, json={"reply": "Updated Table 2."})
+        assert rep_res.status_code == 200
+        assert rep_res.json()["feedback"][0]["acknowledged"] is True
+        assert client.delete(f"/api/feedback/{fb_id}", headers=headers).status_code == 200
+
+        # 11. Report generate & delete
+        rpt_res = client.post(
+            "/api/reports/generate",
+            headers=headers,
+            json={"title": "CI Test Report", "report_type": "Semester Progress Summary", "notes": "All green."},
+        )
+        assert rpt_res.status_code == 200
+        rpt_id = rpt_res.json()["reports"][0]["id"]
+        assert client.delete(f"/api/reports/{rpt_id}", headers=headers).status_code == 200
+
+        # 12. Profile & Preferences
+        prof_res = client.patch("/api/profile", headers=headers, json={"full_name": "Dr. Test Researcher"})
+        assert prof_res.status_code == 200
+        assert prof_res.json()["user"]["full_name"] == "Dr. Test Researcher"
+
+        # 13. Audit log & full workspace export
+        audit_res = client.get("/api/audit-log", headers=headers)
+        assert audit_res.status_code == 200
+        assert len(audit_res.json()) >= 5
+
+        export_res = client.get("/api/export", headers=headers)
+        assert export_res.status_code == 200
+        assert export_res.json()["user"]["email"] == email
+
+    print("ALL 13 BACKEND END-TO-END TESTS PASSED!")
+
+
+if __name__ == "__main__":
+    run_tests()
