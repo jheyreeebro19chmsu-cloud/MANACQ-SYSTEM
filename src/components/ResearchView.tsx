@@ -22,6 +22,7 @@ interface ResearchViewProps {
   topics: ResearchTopic[]
   progressItems: ProgressItem[]
   overallProgress: number
+  facultyMode?: boolean
   onCreateTopic: (payload: CreateTopicPayload) => Promise<void>
   onUpdateTopic: (id: number, payload: UpdateTopicPayload) => Promise<void>
   onDeleteTopic: (id: number) => Promise<void>
@@ -41,6 +42,7 @@ export default function ResearchView({
   topics,
   progressItems,
   overallProgress,
+  facultyMode = false,
   onCreateTopic,
   onUpdateTopic,
   onDeleteTopic,
@@ -146,21 +148,32 @@ export default function ResearchView({
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (showTopicForm) resetTopicForm()
-            else setShowTopicForm(true)
-          }}
-          className="flex cursor-pointer items-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-950/15 hover:bg-blue-900"
-        >
-          <Icon
-            name={showTopicForm ? "close" : "plus"}
-            className="size-4 text-amber-300"
-          />
-          {showTopicForm ? "Cancel" : "Add research topic"}
-        </button>
+        {!facultyMode && (
+          <button
+            type="button"
+            onClick={() => {
+              if (showTopicForm) resetTopicForm()
+              else setShowTopicForm(true)
+            }}
+            className="flex cursor-pointer items-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-950/15 hover:bg-blue-900"
+          >
+            <Icon
+              name={showTopicForm ? "close" : "plus"}
+              className="size-4 text-amber-300"
+            />
+            {showTopicForm ? "Cancel" : "Add research topic"}
+          </button>
+        )}
       </div>
+
+      {facultyMode && (
+        <div className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 px-5 py-3.5 text-xs font-semibold text-blue-950">
+          <Icon name="shield" className="size-4 shrink-0 text-blue-700" />
+          <span>
+            Faculty Management Mode — You are supervising graduate student research. Only graduate students create or author research topics; you can review progress and advance approved phases.
+          </span>
+        </div>
+      )}
 
       {/* Add / Edit Research Topic Form */}
       {showTopicForm && (
@@ -324,24 +337,26 @@ export default function ResearchView({
                       {topic.ethics_code}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openEditTopic(topic)}
-                      title="Edit topic"
-                      className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-700"
-                    >
-                      <Icon name="edit" className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTopic(topic.id)}
-                      title="Delete topic"
-                      className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <Icon name="trash" className="size-4" />
-                    </button>
-                  </div>
+                  {!facultyMode && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditTopic(topic)}
+                        title="Edit topic"
+                        className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-700"
+                      >
+                        <Icon name="edit" className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteTopic(topic.id)}
+                        title="Delete topic"
+                        className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Icon name="trash" className="size-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <h3 className="mt-3 font-display text-base font-extrabold leading-snug text-slate-950">
@@ -371,17 +386,19 @@ export default function ResearchView({
                   />
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateTopic(topic.id, {
-                        progress: Math.min(100, topic.progress + 10),
-                      })
-                    }
-                    className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-blue-300 hover:bg-blue-50"
-                  >
-                    +10% progress
-                  </button>
+                  {!facultyMode && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateTopic(topic.id, {
+                          progress: Math.min(100, topic.progress + 10),
+                        })
+                      }
+                      className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-blue-300 hover:bg-blue-50"
+                    >
+                      +10% progress
+                    </button>
+                  )}
                   {topic.phase !== "Research Completion" && (
                     <button
                       type="button"
@@ -399,7 +416,7 @@ export default function ResearchView({
                       }}
                       className="cursor-pointer rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
                     >
-                      Advance phase
+                      {facultyMode ? "Approve & advance phase" : "Advance phase"}
                     </button>
                   )}
                 </div>
@@ -484,112 +501,127 @@ export default function ResearchView({
                         <span className="text-xs font-extrabold text-blue-900">
                           {displayVal}%
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteStage(item.id)}
-                          title="Remove stage"
-                          className="cursor-pointer rounded p-1 text-slate-400 hover:text-rose-600"
-                        >
-                          <Icon name="trash" className="size-3.5" />
-                        </button>
+                        {!facultyMode && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteStage(item.id)}
+                            title="Remove stage"
+                            className="cursor-pointer rounded p-1 text-slate-400 hover:text-rose-600"
+                          >
+                            <Icon name="trash" className="size-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={displayVal}
-                      onChange={(e) =>
-                        setStageDrafts((prev) => ({
-                          ...prev,
-                          [item.id]: Number(e.target.value),
-                        }))
-                      }
-                      onMouseUp={commitSlider}
-                      onTouchEnd={commitSlider}
-                      onKeyUp={commitSlider}
-                      onBlur={commitSlider}
-                      className="mt-2 w-full accent-blue-700"
-                    />
+                    {facultyMode ? (
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className={`h-full rounded-full bar-${item.tone}`}
+                          style={{ width: `${displayVal}%` }}
+                        />
+                      </div>
+                    ) : (
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={displayVal}
+                        onChange={(e) =>
+                          setStageDrafts((prev) => ({
+                            ...prev,
+                            [item.id]: Number(e.target.value),
+                          }))
+                        }
+                        onMouseUp={commitSlider}
+                        onTouchEnd={commitSlider}
+                        onKeyUp={commitSlider}
+                        onBlur={commitSlider}
+                        className="mt-2 w-full accent-blue-700"
+                      />
+                    )}
                     <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
                       <span>{item.status}</span>
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateStage(item.id, {
-                              value: Math.max(0, item.value - 10),
-                            })
-                          }
-                          className="cursor-pointer font-bold text-slate-500 hover:text-slate-800 hover:underline"
-                        >
-                          -10%
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateStage(item.id, {
-                              value: Math.min(100, item.value + 10),
-                            })
-                          }
-                          className="cursor-pointer font-bold text-blue-700 hover:underline"
-                        >
-                          +10%
-                        </button>
-                      </div>
+                      {!facultyMode && (
+                        <div className="flex items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateStage(item.id, {
+                                value: Math.max(0, item.value - 10),
+                              })
+                            }
+                            className="cursor-pointer font-bold text-slate-500 hover:text-slate-800 hover:underline"
+                          >
+                            -10%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateStage(item.id, {
+                                value: Math.min(100, item.value + 10),
+                              })
+                            }
+                            className="cursor-pointer font-bold text-blue-700 hover:underline"
+                          >
+                            +10%
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )
               })}
             </div>
 
-            <form
-              onSubmit={submitStage}
-              className="mt-5 border-t border-slate-100 pt-4"
-            >
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Add New Chapter / Stage
-              </div>
-              <div className="mt-2.5 flex flex-col gap-2.5">
-                <input
-                  required
-                  value={stageLabel}
-                  onChange={(e) => setStageLabel(e.target.value)}
-                  placeholder="e.g., Chapter 4 · Results & Discussion"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
-                />
-                <div className="flex items-center gap-2">
-                  <select
-                    value={stageTone}
-                    onChange={(e) => setStageTone(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
-                  >
-                    <option value="blue">Blue</option>
-                    <option value="emerald">Emerald</option>
-                    <option value="amber">Amber</option>
-                  </select>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={stageValue}
-                    onChange={(e) =>
-                      setStageValue(
-                        Math.min(100, Math.max(0, Number(e.target.value))),
-                      )
-                    }
-                    className="w-20 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
-                    placeholder="%"
-                  />
-                  <button
-                    type="submit"
-                    className="ml-auto cursor-pointer rounded-xl bg-blue-950 px-4 py-2 text-xs font-bold text-white hover:bg-blue-900"
-                  >
-                    Add stage
-                  </button>
+            {!facultyMode && (
+              <form
+                onSubmit={submitStage}
+                className="mt-5 border-t border-slate-100 pt-4"
+              >
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Add New Chapter / Stage
                 </div>
-              </div>
-            </form>
+                <div className="mt-2.5 flex flex-col gap-2.5">
+                  <input
+                    required
+                    value={stageLabel}
+                    onChange={(e) => setStageLabel(e.target.value)}
+                    placeholder="e.g., Chapter 4 · Results & Discussion"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+                  />
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={stageTone}
+                      onChange={(e) => setStageTone(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
+                    >
+                      <option value="blue">Blue</option>
+                      <option value="emerald">Emerald</option>
+                      <option value="amber">Amber</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={stageValue}
+                      onChange={(e) =>
+                        setStageValue(
+                          Math.min(100, Math.max(0, Number(e.target.value))),
+                        )
+                      }
+                      className="w-20 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
+                      placeholder="%"
+                    />
+                    <button
+                      type="submit"
+                      className="ml-auto cursor-pointer rounded-xl bg-blue-950 px-4 py-2 text-xs font-bold text-white hover:bg-blue-900"
+                    >
+                      Add stage
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       </div>

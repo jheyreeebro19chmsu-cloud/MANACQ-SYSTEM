@@ -104,13 +104,16 @@ def run_tests() -> None:
         ok_login = client.post("/api/auth/login", json={"email": email, "password": "SecurePassword123!"})
         assert ok_login.status_code == 200
 
-        # 6. Dashboard loads seeded records
+        # 6. Newly signed-up account starts clean at 0% / 0 results (only institutional resources seeded)
         dash = client.get("/api/dashboard", headers=headers).json()
-        assert len(dash["research_topics"]) >= 4
-        assert len(dash["publications"]) >= 4
-        assert len(dash["milestones"]) >= 7
-        assert len(dash["feedback"]) >= 4
-        assert len(dash["reports"]) >= 3
+        assert dash["research_progress"] == 0
+        assert dash["readiness_score"] == 0
+        assert len(dash["research_topics"]) == 0
+        assert len(dash["publications"]) == 0
+        assert len(dash["milestones"]) == 0
+        assert len(dash["feedback"]) == 0
+        assert len(dash["reports"]) == 0
+        assert len(dash["resources"]) >= 6
 
         # 7. Research Topic CRUD + 404 check
         created = client.post(
@@ -280,7 +283,80 @@ def run_tests() -> None:
         )
         assert eval_add.status_code == 200
 
-    print("ALL 14 BACKEND END-TO-END TESTS PASSED!")
+        # 15. Cross-account Faculty <-> Graduate Student live sync
+        new_student_signup = client.post(
+            "/api/auth/signup",
+            json={
+                "full_name": "Synced Graduate Student",
+                "email": "synced.student@chmsu.edu.ph",
+                "password": "StudentSync@2026",
+                "role": "Graduate Student",
+                "program": "Master of Science in Education",
+            },
+        )
+        assert new_student_signup.status_code == 201
+        student_id = new_student_signup.json()["user"]["id"]
+        student_headers = {"Authorization": f"Bearer {new_student_signup.json()['token']}"}
+
+        # Student creates a topic
+        st_topic = client.post(
+            "/api/topics",
+            headers=student_headers,
+            json={
+                "title": "Cross-Synced Thesis Topic",
+                "category": "Thesis",
+                "adviser": "Dr. Roberto Reyes",
+                "ethics_code": "CHMSU-REC-2026-500",
+                "abstract": "Testing live Faculty sync.",
+                "phase": "Proposal",
+                "progress": 30,
+            },
+        )
+        assert st_topic.status_code == 200
+
+        # Faculty logs in and sees the newly signed-up student in managed_users
+        fac_login = client.post(
+            "/api/auth/login",
+            json={"email": "roberto.reyes@chmsu.edu.ph", "password": "Adviser@2026"},
+        )
+        assert fac_login.status_code == 200
+        fac_headers = {
+            "Authorization": f"Bearer {fac_login.json()['token']}",
+            "X-Target-Student-Id": str(student_id),
+        }
+        fac_dash = client.get("/api/dashboard", headers=fac_headers).json()
+        assert any(u["email"] == "synced.student@chmsu.edu.ph" for u in fac_dash["managed_users"])
+        assert any(t["title"] == "Cross-Synced Thesis Topic" for t in fac_dash["research_topics"])
+
+        # Faculty posts adviser feedback to the student & publishes a shared resource
+        assert client.post(
+            "/api/feedback",
+            headers=fac_headers,
+            json={
+                "adviser_name": "Dr. Roberto Reyes",
+                "comment": "Great start on your proposal!",
+                "section": "Chapter 1",
+            },
+        ).status_code == 200
+        assert client.post(
+            "/api/resources",
+            headers=fac_headers,
+            json={
+                "title": "Faculty Synced Rubric 2026",
+                "category": "Research Guidelines",
+                "file_type": "PDF",
+                "description": "Shared rubric for all graduate students.",
+                "version": "v1",
+                "content_preview": "Rubric details.",
+            },
+        ).status_code == 200
+
+        # Student immediately sees Faculty's feedback AND the new shared resource
+        student_refreshed = client.get("/api/dashboard", headers=student_headers).json()
+        assert any(f["comment"] == "Great start on your proposal!" for f in student_refreshed["feedback"])
+        assert any(r["title"] == "Faculty Synced Rubric 2026" for r in student_refreshed["resources"])
+
+    print("ALL 15 BACKEND END-TO-END TESTS PASSED!")
 
 
 if __name__ == "__main__":

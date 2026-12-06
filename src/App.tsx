@@ -4,6 +4,7 @@ import {
   getStoredToken,
   grpmisApi,
   setStoredToken,
+  setTargetStudentId,
   type CreateConsultationPayload,
   type CreateEvaluationPayload,
   type CreateFeedbackPayload,
@@ -36,28 +37,34 @@ import SystemFunctionsView from "./components/SystemFunctionsView"
 import {
   appendAuditLog,
   authenticateLocalAccount,
+  buildSyncedManagedUsers,
   canAccessAdminDashboard,
   canManageUsers,
   clearLocalSessionEmail,
+  createBlankState,
   createSeedState,
   DEFAULT_ACCOUNTS,
   deriveInitials,
   getLocalSessionEmail,
   loadAuditLog,
-  loadLocalState,
+  loadSyncedWorkspace,
   nextId,
   recalcMetrics,
   registerLocalAccount,
   resetLocalState,
   saveLocalState,
+  saveSyncedWorkspace,
   type AuditEntry,
 } from "./store/localStore"
 
 const navItems: {
   label: string
+  facultyLabel?: string
   icon: IconName
   subtitle: string
+  facultySubtitle?: string
   section: "Overview" | "Research & Publication" | "Support & Resources" | "Administration"
+  requiresStudent?: boolean
   requiresAdmin?: boolean
   requiresUserManager?: boolean
 }[] = [
@@ -65,22 +72,38 @@ const navItems: {
     label: "Dashboard",
     icon: "grid",
     section: "Overview",
+    requiresStudent: true,
     subtitle:
       "Centralized view of your research title, current stage, milestones, pending tasks, feedback, and publication status.",
   },
   {
+    label: "Admin Dashboard",
+    facultyLabel: "Faculty Dashboard",
+    icon: "sliders",
+    section: "Overview",
+    subtitle:
+      "Manage graduate students' research progress, review publication statuses, export program reports, and review pilot evaluations.",
+    requiresAdmin: true,
+  },
+  {
     label: "My Research",
+    facultyLabel: "Student Research",
     icon: "research",
     section: "Research & Publication",
     subtitle:
       "Track proposal, adviser review, ethics review, data collection, analysis, manuscript preparation, and completion.",
+    facultySubtitle:
+      "Review graduate students' registered research topics, inspect chapter progress, and approve phase transitions.",
   },
   {
     label: "Publications",
+    facultyLabel: "Student Publications",
     icon: "publication",
     section: "Research & Publication",
     subtitle:
       "Organize manuscripts, target journals, submission/review/revision dates, acceptance status, and publication checklists.",
+    facultySubtitle:
+      "Monitor graduate students' manuscripts, verify publication readiness checklists, and update review statuses.",
   },
   {
     label: "Milestones",
@@ -102,6 +125,8 @@ const navItems: {
     section: "Support & Resources",
     subtitle:
       "Access research guidelines, templates, publication standards, institutional policies, REC forms, and learning materials.",
+    facultySubtitle:
+      "Publish, update, and manage official research guidelines, templates, institutional policies, and REC forms.",
   },
   {
     label: "Reports",
@@ -111,19 +136,11 @@ const navItems: {
       "Generate timestamped institutional progress snapshots and export Markdown or CSV.",
   },
   {
-    label: "Admin Dashboard",
-    icon: "sliders",
-    section: "Administration",
-    subtitle:
-      "Consolidated cohort monitoring, program-level completion statistics, student research status, and pilot evaluation.",
-    requiresAdmin: true,
-  },
-  {
     label: "Access Management",
     icon: "lock",
     section: "Administration",
     subtitle:
-      "Manage institutional user accounts and role-based permissions across the platform.",
+      "Manage Graduate Student and Faculty Adviser accounts and review role-based permissions.",
     requiresUserManager: true,
   },
   {
@@ -134,6 +151,10 @@ const navItems: {
       "Explore all operational GRPMIS modules, view the live audit log, and back up or restore workspace data.",
   },
 ]
+
+function defaultNavForRole(role: string): string {
+  return canAccessAdminDashboard(role) ? "Admin Dashboard" : "Dashboard"
+}
 
 const SIGNUP_ROLES: SystemRole[] = [
   "Graduate Student",
@@ -553,6 +574,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState("")
   const [reminderFilter, setReminderFilter] = useState("All")
   const [auditLog, setAuditLog] = useState<AuditEntry[]>(() => loadAuditLog())
+  const [supervisedStudentEmail, setSupervisedStudentEmail] = useState<string | null>(null)
 
   const [draftName, setDraftName] = useState("")
   const [draftProgram, setDraftProgram] = useState("")
@@ -563,14 +585,50 @@ export default function App() {
     if (persistLocal) saveLocalState(recalculated)
   }
 
+  const selectSupervisedStudent = async (
+    studentEmail: string,
+    studentId?: number,
+    viewerOverride?: DashboardState["user"],
+  ) => {
+    setSupervisedStudentEmail(studentEmail)
+    if (backendConnected && studentId !== undefined) {
+      setTargetStudentId(studentId)
+      try {
+        const updated = await grpmisApi.fetchDashboard()
+        setState(updated)
+        saveSyncedWorkspace(updated, studentEmail)
+        return
+      } catch {
+        // fall through to local sync
+      }
+    }
+    const viewerEmail = viewerOverride?.email || state.user.email
+    const synced = loadSyncedWorkspace(viewerEmail, studentEmail)
+    setState(synced)
+  }
+
   useEffect(() => {
     const token = getStoredToken()
     if (token) {
       grpmisApi
         .fetchDashboard()
-        .then((data) => {
-          setState(data)
+        .then(async (data) => {
           setBackendConnected(true)
+          setActiveNav(defaultNavForRole(data.user.role))
+          if (data.user.role === "Faculty Adviser") {
+            const firstStudent = data.managed_users.find(
+              (u) => u.role === "Graduate Student",
+            )
+            if (firstStudent) {
+              setSupervisedStudentEmail(firstStudent.email)
+              setTargetStudentId(firstStudent.id)
+              const studentDash = await grpmisApi.fetchDashboard()
+              setState(studentDash)
+              setIsAuthenticated(true)
+              return
+            }
+          }
+          setState(data)
           setIsAuthenticated(true)
         })
         .catch(() => {
@@ -580,8 +638,21 @@ export default function App() {
     }
     const localEmail = getLocalSessionEmail()
     if (localEmail) {
-      const local = loadLocalState(localEmail)
-      setState(local)
+      const initial = loadSyncedWorkspace(localEmail)
+      if (initial.user.role === "Faculty Adviser") {
+        const firstStudent = initial.managed_users.find(
+          (u) => u.role === "Graduate Student",
+        )
+        if (firstStudent) {
+          setSupervisedStudentEmail(firstStudent.email)
+          setState(loadSyncedWorkspace(localEmail, firstStudent.email))
+          setActiveNav(defaultNavForRole(initial.user.role))
+          setIsAuthenticated(true)
+          return
+        }
+      }
+      setState(initial)
+      setActiveNav(defaultNavForRole(initial.user.role))
       setIsAuthenticated(true)
     }
   }, [])
@@ -624,9 +695,14 @@ export default function App() {
       }
     }
     setState((prev) => {
+      const targetEmail =
+        prev.user.role === "Faculty Adviser" ? supervisedStudentEmail : null
       const next = recalcMetrics(localFallback(prev))
-      saveLocalState(next)
-      return next
+      saveSyncedWorkspace(next, targetEmail)
+      return {
+        ...next,
+        managed_users: buildSyncedManagedUsers(),
+      }
     })
     setAuditLog(appendAuditLog(successMessage, moduleName))
     flash(successMessage)
@@ -636,11 +712,29 @@ export default function App() {
     try {
       const res = await grpmisApi.login(email, password)
       setStoredToken(res.token)
-      const dashboard = await grpmisApi.fetchDashboard()
+      setTargetStudentId(null)
+      let dashboard = await grpmisApi.fetchDashboard()
+      if (dashboard.user.role === "Faculty Adviser") {
+        const firstStudent = dashboard.managed_users.find(
+          (u) => u.role === "Graduate Student",
+        )
+        if (firstStudent) {
+          setSupervisedStudentEmail(firstStudent.email)
+          setTargetStudentId(firstStudent.id)
+          dashboard = await grpmisApi.fetchDashboard()
+        }
+      } else {
+        setSupervisedStudentEmail(null)
+      }
       setState(dashboard)
-      saveLocalState(dashboard)
+      saveSyncedWorkspace(
+        dashboard,
+        dashboard.user.role === "Faculty Adviser"
+          ? dashboard.managed_users.find((u) => u.role === "Graduate Student")?.email
+          : null,
+      )
       setBackendConnected(true)
-      setActiveNav("Dashboard")
+      setActiveNav(defaultNavForRole(dashboard.user.role))
       setIsAuthenticated(true)
       setAuditLog(
         appendAuditLog(
@@ -662,13 +756,29 @@ export default function App() {
       // Backend offline/unavailable: strictly verify against local accounts store
       const account = authenticateLocalAccount(email, password)
       setBackendConnected(false)
-      const local = loadLocalState(account.email, {
+      setTargetStudentId(null)
+      let local = loadSyncedWorkspace(account.email, null, {
         full_name: account.full_name,
         role: account.role,
         program: account.program,
       })
+      if (local.user.role === "Faculty Adviser") {
+        const firstStudent = local.managed_users.find(
+          (u) => u.role === "Graduate Student",
+        )
+        if (firstStudent) {
+          setSupervisedStudentEmail(firstStudent.email)
+          local = loadSyncedWorkspace(account.email, firstStudent.email, {
+            full_name: account.full_name,
+            role: account.role,
+            program: account.program,
+          })
+        }
+      } else {
+        setSupervisedStudentEmail(null)
+      }
       setState(local)
-      setActiveNav("Dashboard")
+      setActiveNav(defaultNavForRole(local.user.role))
       setIsAuthenticated(true)
       setAuditLog(
         appendAuditLog(
@@ -688,7 +798,7 @@ export default function App() {
       setState(dashboard)
       saveLocalState(dashboard)
       setBackendConnected(true)
-      setActiveNav("Dashboard")
+      setActiveNav(defaultNavForRole(dashboard.user.role))
       setIsAuthenticated(true)
       setAuditLog(
         appendAuditLog(
@@ -708,13 +818,29 @@ export default function App() {
       }
       const account = registerLocalAccount(payload)
       setBackendConnected(false)
-      const local = loadLocalState(account.email, {
+      setTargetStudentId(null)
+      const blank = createBlankState(account.email, {
         full_name: account.full_name,
         role: account.role,
         program: account.program,
       })
-      setState(local)
-      setActiveNav("Dashboard")
+      saveLocalState(blank)
+      const local = loadSyncedWorkspace(account.email)
+      if (local.user.role === "Faculty Adviser") {
+        const firstStudent = local.managed_users.find(
+          (u) => u.role === "Graduate Student",
+        )
+        if (firstStudent) {
+          setSupervisedStudentEmail(firstStudent.email)
+          setState(loadSyncedWorkspace(account.email, firstStudent.email))
+        } else {
+          setState(local)
+        }
+      } else {
+        setSupervisedStudentEmail(null)
+        setState(local)
+      }
+      setActiveNav(defaultNavForRole(local.user.role))
       setIsAuthenticated(true)
       setAuditLog(
         appendAuditLog(
@@ -1276,10 +1402,12 @@ export default function App() {
     return <LoginView onLogin={handleLogin} onSignup={handleSignup} />
   }
 
+  const isFaculty = state.user.role === "Faculty Adviser"
   const hasAdminAccess = canAccessAdminDashboard(state.user.role)
   const hasUserManagerAccess = canManageUsers(state.user.role)
   const visibleNavItems = navItems.filter(
     (item) =>
+      (!item.requiresStudent || !isFaculty) &&
       (!item.requiresAdmin || hasAdminAccess) &&
       (!item.requiresUserManager || hasUserManagerAccess),
   )
@@ -1505,7 +1633,11 @@ export default function App() {
                               : "text-slate-400 group-hover:text-blue-700"
                           }`}
                         />
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">
+                          {isFaculty && item.facultyLabel
+                            ? item.facultyLabel
+                            : item.label}
+                        </span>
                         {item.label === "Adviser Collaboration" &&
                           pendingFeedbackCount > 0 && (
                             <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
@@ -1562,6 +1694,8 @@ export default function App() {
                 label="Sign out"
                 onClick={() => {
                   setStoredToken(null)
+                  setTargetStudentId(null)
+                  setSupervisedStudentEmail(null)
                   clearLocalSessionEmail()
                   setBackendConnected(false)
                   setActivePanel(null)
@@ -1665,15 +1799,21 @@ export default function App() {
               <div className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-blue-700">
                 {activeNav === "Dashboard"
                   ? "Student Research Dashboard"
-                  : "GRPMIS Workspace"}
+                  : activeNav === "Admin Dashboard"
+                    ? "Faculty Research Management"
+                    : "GRPMIS Workspace"}
               </div>
               <div className="font-display text-3xl font-extrabold tracking-tight text-slate-950 md:text-4xl">
-                {activeNav === "Dashboard"
+                {activeNav === "Dashboard" || activeNav === "Admin Dashboard"
                   ? `Welcome, ${state.user.full_name}.`
-                  : activeNav}
+                  : isFaculty && currentNavMeta.facultyLabel
+                    ? currentNavMeta.facultyLabel
+                    : activeNav}
               </div>
               <div className="mt-2 text-sm text-slate-500 md:text-base">
-                {currentNavMeta.subtitle}
+                {isFaculty && currentNavMeta.facultySubtitle
+                  ? currentNavMeta.facultySubtitle
+                  : currentNavMeta.subtitle}
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -1691,21 +1831,79 @@ export default function App() {
                 <Icon name="calendar" className="size-4" /> {period}{" "}
                 <span className="text-slate-300">⌄</span>
               </Action>
-              <Action
-                onClick={() => setActivePanel("progress")}
-                className="flex items-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-950/20 hover:bg-blue-900"
-              >
-                <Icon name="plus" className="size-4 text-amber-300" /> Record
-                progress
-              </Action>
+              {isFaculty ? (
+                <Action
+                  onClick={() => setActiveNav("Adviser Collaboration")}
+                  className="flex items-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-950/20 hover:bg-blue-900"
+                >
+                  <Icon name="plus" className="size-4 text-amber-300" /> Log
+                  adviser feedback
+                </Action>
+              ) : (
+                <Action
+                  onClick={() => setActivePanel("progress")}
+                  className="flex items-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-950/20 hover:bg-blue-900"
+                >
+                  <Icon name="plus" className="size-4 text-amber-300" /> Record
+                  progress
+                </Action>
+              )}
             </div>
           </section>
+
+          {/* Faculty Cross-Account Supervised Student Switcher */}
+          {isFaculty &&
+            [
+              "My Research",
+              "Publications",
+              "Milestones",
+              "Adviser Collaboration",
+              "Reports",
+            ].includes(activeNav) && (
+              <div className="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-blue-200 bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-950 text-amber-300">
+                    <Icon name="people" className="size-4" />
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700">
+                      Synced Graduate Student Workspace
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      Changes here sync directly to the selected graduate student&apos;s account.
+                    </div>
+                  </div>
+                </div>
+                <select
+                  value={supervisedStudentEmail ?? ""}
+                  onChange={(e) => {
+                    const email = e.target.value
+                    const target = state.managed_users.find(
+                      (u) => u.email.toLowerCase() === email.toLowerCase(),
+                    )
+                    if (target) {
+                      selectSupervisedStudent(target.email, target.id)
+                      flash(`Now supervising ${target.full_name}`)
+                    }
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+                >
+                  {state.managed_users
+                    .filter((u) => u.role === "Graduate Student")
+                    .map((student) => (
+                      <option key={student.email} value={student.email}>
+                        {student.full_name} ({student.email}) — {student.research_progress}%
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
 
           {/* A. Student Dashboard */}
           {activeNav === "Dashboard" && (
             <>
               {/* Active Project Banner */}
-              {leadTopic && (
+              {leadTopic ? (
                 <div className="surface-card relative mb-6 overflow-hidden rounded-2xl p-6">
                   <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-950 via-blue-600 to-amber-400" />
                   <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
@@ -1765,6 +1963,30 @@ export default function App() {
                         Open Research Tracker
                       </Action>
                     </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="surface-card relative mb-6 overflow-hidden rounded-2xl p-6">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-950 via-blue-600 to-amber-400" />
+                  <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                        New Researcher Workspace
+                      </div>
+                      <h2 className="mt-1 font-display text-lg font-extrabold text-slate-950">
+                        No research topic registered yet
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Start by registering your thesis or research topic and adding your first chapter stage.
+                      </p>
+                    </div>
+                    <Action
+                      onClick={() => setActiveNav("My Research")}
+                      className="flex shrink-0 items-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-xs font-bold text-white shadow-md hover:bg-blue-900"
+                    >
+                      <Icon name="plus" className="size-4 text-amber-300" />
+                      Register research topic
+                    </Action>
                   </div>
                 </div>
               )}
@@ -2154,6 +2376,7 @@ export default function App() {
               topics={state.research_topics}
               progressItems={state.progress_items}
               overallProgress={state.research_progress}
+              facultyMode={isFaculty}
               onCreateTopic={handleCreateTopic}
               onUpdateTopic={handleUpdateTopic}
               onDeleteTopic={handleDeleteTopic}
@@ -2168,6 +2391,7 @@ export default function App() {
               publications={state.publications}
               readinessScore={state.readiness_score}
               defaultAuthor={state.user.full_name}
+              facultyMode={isFaculty}
               onCreatePublication={handleCreatePublication}
               onUpdatePublication={handleUpdatePublication}
               onDeletePublication={handleDeletePublication}

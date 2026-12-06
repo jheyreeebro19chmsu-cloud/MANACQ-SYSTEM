@@ -17,7 +17,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from . import supabase_repo
 from .auth import create_token, hash_password, verify_password, verify_token
-from .db import get_connection, init_db, log_audit_event, seed_default_user
+from .db import create_blank_user, get_connection, init_db, log_audit_event, seed_default_user
 from .schemas import (
     AuditLogOut,
     ConsultationOut,
@@ -112,6 +112,28 @@ def get_current_user_id(authorization: str | None = Header(default=None)) -> int
     return int(payload["sub"])
 
 
+def resolve_workspace_user_id(
+    viewer_id: int,
+    x_target_student_id: int | None = Header(default=None, alias="X-Target-Student-Id"),
+) -> tuple[int, int]:
+    """Return (viewer_id, workspace_user_id). Faculty Advisers can target any Graduate Student."""
+    if x_target_student_id is None or x_target_student_id == viewer_id:
+        return viewer_id, viewer_id
+    with get_connection() as conn:
+        viewer = conn.execute("SELECT role FROM users WHERE id = ?", (viewer_id,)).fetchone()
+        target = conn.execute("SELECT id, role FROM users WHERE id = ?", (x_target_student_id,)).fetchone()
+    if viewer and viewer["role"] == "Faculty Adviser" and target and target["role"] == "Graduate Student":
+        return viewer_id, int(target["id"])
+    return viewer_id, viewer_id
+
+
+def get_workspace_ctx(
+    viewer_id: int = Depends(get_current_user_id),
+    x_target_student_id: int | None = Header(default=None, alias="X-Target-Student-Id"),
+) -> tuple[int, int]:
+    return resolve_workspace_user_id(viewer_id, x_target_student_id)
+
+
 def _recalc_sqlite_progress(conn, user_id: int) -> None:
     rows = conn.execute("SELECT value FROM progress_items WHERE user_id = ?", (user_id,)).fetchall()
     if rows:
@@ -134,22 +156,24 @@ def _recalc_sqlite_readiness(conn, user_id: int) -> None:
         conn.execute("UPDATE users SET readiness_score = ? WHERE id = ?", (round((checked / total) * 100), user_id))
 
 
-def build_dashboard_state(user_id: int) -> DashboardState:
+def build_dashboard_state(user_id: int, workspace_user_id: int | None = None) -> DashboardState:
+    target_id = workspace_user_id if workspace_user_id is not None else user_id
     with get_connection() as conn:
         user_row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         if not user_row:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        target_row = conn.execute("SELECT * FROM users WHERE id = ?", (target_id,)).fetchone() or user_row
 
         progress_rows = conn.execute(
             "SELECT id, label, value, status, tone FROM progress_items WHERE user_id = ? ORDER BY id",
-            (user_id,),
+            (target_id,),
         ).fetchall()
         topic_rows = conn.execute(
             """
             SELECT id, title, category, adviser, ethics_code, abstract, phase, progress, updated_at
             FROM research_topics WHERE user_id = ? ORDER BY id DESC
             """,
-            (user_id,),
+            (target_id,),
         ).fetchall()
         pub_rows = conn.execute(
             """
@@ -157,54 +181,107 @@ def build_dashboard_state(user_id: int) -> DashboardState:
                    submission_date, review_status, revision_status, publication_date, doi, checks_json
             FROM publications WHERE user_id = ? ORDER BY id DESC
             """,
-            (user_id,),
+            (target_id,),
         ).fetchall()
         milestone_rows = conn.execute(
             "SELECT id, date, month, title, meta, status, completed FROM milestones WHERE user_id = ? ORDER BY id",
-            (user_id,),
+            (target_id,),
         ).fetchall()
         feedback_rows = conn.execute(
             """
             SELECT id, adviser_name, adviser_initials, time_label, comment, section, acknowledged, reply
             FROM adviser_feedback WHERE user_id = ? ORDER BY id DESC
             """,
-            (user_id,),
+            (target_id,),
         ).fetchall()
         consultation_rows = conn.execute(
             """
             SELECT id, adviser_name, date_label, modality, topic, notes, follow_up, completed
             FROM consultations WHERE user_id = ? ORDER BY id DESC
             """,
-            (user_id,),
+            (target_id,),
         ).fetchall()
+        # Shared institutional resources across all accounts (deduplicated by title, newest first)
         resource_rows = conn.execute(
             """
             SELECT id, title, category, file_type, description, version, updated_at, content_preview
-            FROM resources WHERE user_id = ? ORDER BY id DESC
-            """,
-            (user_id,),
+            FROM resources
+            WHERE id IN (SELECT MAX(id) FROM resources GROUP BY title)
+            ORDER BY id DESC
+            """
         ).fetchall()
-        managed_user_rows = conn.execute(
+
+        # Live synced institutional directory from real `users` table + any extra provisioned managed_users
+        real_users = conn.execute(
+            """
+            SELECT id, full_name, email, role, program, research_progress
+            FROM users
+            WHERE role IN ('Graduate Student', 'Faculty Adviser')
+            ORDER BY id ASC
+            """
+        ).fetchall()
+        synced_users: list[ManagedUserOut] = []
+        seen_emails: set[str] = set()
+        for ru in real_users:
+            seen_emails.add(ru["email"].lower())
+            lead_topic = conn.execute(
+                "SELECT phase FROM research_topics WHERE user_id = ? ORDER BY id DESC LIMIT 1",
+                (ru["id"],),
+            ).fetchone()
+            lead_pub = conn.execute(
+                "SELECT status FROM publications WHERE user_id = ? ORDER BY id DESC LIMIT 1",
+                (ru["id"],),
+            ).fetchone()
+            synced_users.append(
+                ManagedUserOut(
+                    id=ru["id"],
+                    full_name=ru["full_name"],
+                    email=ru["email"],
+                    role=ru["role"],
+                    program=ru["program"],
+                    active=True,
+                    research_progress=int(ru["research_progress"]),
+                    research_stage=lead_topic["phase"] if lead_topic else ("Adviser Review" if ru["role"] == "Faculty Adviser" else "Not Started"),
+                    publication_status=lead_pub["status"] if lead_pub else ("Published" if ru["role"] == "Faculty Adviser" else "None"),
+                )
+            )
+
+        extra_managed = conn.execute(
             """
             SELECT id, full_name, email, role, program, active, research_progress, research_stage, publication_status
             FROM managed_users WHERE user_id = ? ORDER BY id ASC
             """,
             (user_id,),
         ).fetchall()
+        for em in extra_managed:
+            if em["email"].lower() not in seen_emails and em["role"] in ("Graduate Student", "Faculty Adviser"):
+                synced_users.append(
+                    ManagedUserOut(
+                        id=em["id"],
+                        full_name=em["full_name"],
+                        email=em["email"],
+                        role=em["role"],
+                        program=em["program"],
+                        active=bool(em["active"]),
+                        research_progress=em["research_progress"],
+                        research_stage=em["research_stage"],
+                        publication_status=em["publication_status"],
+                    )
+                )
+
         evaluation_rows = conn.execute(
             """
             SELECT id, respondent_role, program, functionality, usability, accessibility,
                    performance, security, usefulness, acceptance, comments, created_at
-            FROM evaluations WHERE user_id = ? ORDER BY id DESC
-            """,
-            (user_id,),
+            FROM evaluations ORDER BY id DESC LIMIT 30
+            """
         ).fetchall()
         report_rows = conn.execute(
             """
             SELECT id, title, report_type, research_progress, readiness_score, completed_milestones, notes, created_at
             FROM reports WHERE user_id = ? ORDER BY id DESC LIMIT 20
             """,
-            (user_id,),
+            (target_id,),
         ).fetchall()
 
     feedback_list = [
@@ -254,8 +331,8 @@ def build_dashboard_state(user_id: int) -> DashboardState:
             role=user_row["role"],
             program=user_row["program"],
         ),
-        research_progress=user_row["research_progress"],
-        readiness_score=user_row["readiness_score"],
+        research_progress=target_row["research_progress"],
+        readiness_score=target_row["readiness_score"],
         feedback_reviewed=all(f.acknowledged for f in feedback_list) if feedback_list else True,
         strict_privacy=bool(user_row["strict_privacy"]),
         email_updates=bool(user_row["email_updates"]),
@@ -290,20 +367,7 @@ def build_dashboard_state(user_id: int) -> DashboardState:
             for r in consultation_rows
         ],
         resources=[ResourceOut(**dict(r)) for r in resource_rows],
-        managed_users=[
-            ManagedUserOut(
-                id=r["id"],
-                full_name=r["full_name"],
-                email=r["email"],
-                role=r["role"],
-                program=r["program"],
-                active=bool(r["active"]),
-                research_progress=r["research_progress"],
-                research_stage=r["research_stage"],
-                publication_status=r["publication_status"],
-            )
-            for r in managed_user_rows
-        ],
+        managed_users=synced_users,
         evaluations=[EvaluationOut(**dict(r)) for r in evaluation_rows],
         reports=[ReportOut(**dict(r)) for r in report_rows],
     )
@@ -386,14 +450,14 @@ def signup(body: SignupRequest) -> LoginResponse:
                     status_code=status.HTTP_409_CONFLICT,
                     detail="An account with this institutional email already exists.",
                 )
-            user_id = seed_default_user(
+            user_id = create_blank_user(
                 conn,
                 email,
                 full_name,
                 initials,
                 role=role,
                 program=program,
-                default_password=body.password,
+                password=body.password,
             )
             row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             log_audit_event(conn, user_id, "Security", f"New account registered ({email} · {role})")
@@ -414,10 +478,11 @@ def signup(body: SignupRequest) -> LoginResponse:
 
 
 @app.get("/api/dashboard", response_model=DashboardState)
-def get_dashboard(user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def get_dashboard(ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.build_dashboard_state(user_id)
-    return build_dashboard_state(user_id)
+        return supabase_repo.build_dashboard_state(viewer_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 # --- Progress Items ---
@@ -547,9 +612,10 @@ def create_topic(body: CreateTopicRequest, user_id: int = Depends(get_current_us
 
 
 @app.patch("/api/topics/{topic_id}", response_model=DashboardState)
-def update_topic(topic_id: int, body: UpdateTopicRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def update_topic(topic_id: int, body: UpdateTopicRequest, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.update_topic(user_id, topic_id, body)
+        return supabase_repo.update_topic(target_id, topic_id, body)
     updates: list[str] = []
     values: list[object] = []
     for field in ("title", "category", "adviser", "ethics_code", "abstract", "phase", "progress"):
@@ -559,14 +625,14 @@ def update_topic(topic_id: int, body: UpdateTopicRequest, user_id: int = Depends
             values.append(val.strip() if isinstance(val, str) else val)
     if updates:
         updates.append("updated_at = datetime('now')")
-        values.extend([topic_id, user_id])
+        values.extend([topic_id, target_id])
         with get_connection() as conn:
             cur = conn.execute(f"UPDATE research_topics SET {', '.join(updates)} WHERE id = ? AND user_id = ?", values)
             if cur.rowcount == 0:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Research topic not found")
-            log_audit_event(conn, user_id, "My Research", f"Updated research topic #{topic_id}")
+            log_audit_event(conn, viewer_id, "My Research", f"Updated research topic #{topic_id}")
             conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.delete("/api/topics/{topic_id}", response_model=DashboardState)
@@ -624,10 +690,11 @@ def create_publication(body: CreatePublicationRequest, user_id: int = Depends(ge
 def update_publication(
     pub_id: int,
     body: UpdatePublicationRequest,
-    user_id: int = Depends(get_current_user_id),
+    ctx: tuple[int, int] = Depends(get_workspace_ctx),
 ) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.update_publication(user_id, pub_id, body)
+        return supabase_repo.update_publication(target_id, pub_id, body)
     updates: list[str] = []
     values: list[object] = []
     for field in (
@@ -651,16 +718,16 @@ def update_publication(
         updates.append("checks_json = ?")
         values.append(json.dumps(body.checks))
     if updates:
-        values.extend([pub_id, user_id])
+        values.extend([pub_id, target_id])
         with get_connection() as conn:
             cur = conn.execute(f"UPDATE publications SET {', '.join(updates)} WHERE id = ? AND user_id = ?", values)
             if cur.rowcount == 0:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Publication not found")
             if body.checks is not None:
-                _recalc_sqlite_readiness(conn, user_id)
-            log_audit_event(conn, user_id, "Publications", f"Updated manuscript #{pub_id}")
+                _recalc_sqlite_readiness(conn, target_id)
+            log_audit_event(conn, viewer_id, "Publications", f"Updated manuscript #{pub_id}")
             conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.delete("/api/publications/{pub_id}", response_model=DashboardState)
@@ -694,9 +761,10 @@ def advance_readiness(user_id: int = Depends(get_current_user_id)) -> DashboardS
 
 
 @app.post("/api/milestones", response_model=DashboardState)
-def create_milestone(body: CreateMilestoneRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def create_milestone(body: CreateMilestoneRequest, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.create_milestone(user_id, body)
+        return supabase_repo.create_milestone(target_id, body)
     with get_connection() as conn:
         conn.execute(
             """
@@ -704,7 +772,7 @@ def create_milestone(body: CreateMilestoneRequest, user_id: int = Depends(get_cu
             VALUES (?, ?, ?, ?, ?, ?, 0)
             """,
             (
-                user_id,
+                target_id,
                 body.date.strip().zfill(2),
                 body.month.strip().upper()[:3],
                 body.title.strip(),
@@ -713,15 +781,16 @@ def create_milestone(body: CreateMilestoneRequest, user_id: int = Depends(get_cu
             ),
         )
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.patch("/api/milestones/{milestone_id}", response_model=DashboardState)
 def update_milestone(
     milestone_id: int,
     body: UpdateMilestoneRequest,
-    user_id: int = Depends(get_current_user_id),
+    ctx: tuple[int, int] = Depends(get_workspace_ctx),
 ) -> DashboardState:
+    viewer_id, target_id = ctx
     updates: list[str] = []
     values: list[object] = []
     if body.date is not None:
@@ -740,52 +809,55 @@ def update_milestone(
         updates.append("status = ?")
         values.append(body.status.strip())
     if updates:
-        values.extend([milestone_id, user_id])
+        values.extend([milestone_id, target_id])
         with get_connection() as conn:
             cur = conn.execute(f"UPDATE milestones SET {', '.join(updates)} WHERE id = ? AND user_id = ?", values)
             if cur.rowcount == 0:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found")
-            log_audit_event(conn, user_id, "Milestones", f"Updated milestone #{milestone_id}")
+            log_audit_event(conn, viewer_id, "Milestones", f"Updated milestone #{milestone_id}")
             conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.post("/api/milestones/{milestone_id}/toggle", response_model=DashboardState)
-def toggle_milestone(milestone_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def toggle_milestone(milestone_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.toggle_milestone(user_id, milestone_id)
+        return supabase_repo.toggle_milestone(target_id, milestone_id)
     with get_connection() as conn:
         cur = conn.execute(
             "UPDATE milestones SET completed = CASE WHEN completed = 1 THEN 0 ELSE 1 END WHERE id = ? AND user_id = ?",
-            (milestone_id, user_id),
+            (milestone_id, target_id),
         )
         if cur.rowcount == 0:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found")
-        log_audit_event(conn, user_id, "Milestones", f"Toggled milestone #{milestone_id}")
+        log_audit_event(conn, viewer_id, "Milestones", f"Toggled milestone #{milestone_id}")
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.delete("/api/milestones/{milestone_id}", response_model=DashboardState)
-def delete_milestone(milestone_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def delete_milestone(milestone_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.delete_milestone(user_id, milestone_id)
+        return supabase_repo.delete_milestone(target_id, milestone_id)
     with get_connection() as conn:
-        cur = conn.execute("DELETE FROM milestones WHERE id = ? AND user_id = ?", (milestone_id, user_id))
+        cur = conn.execute("DELETE FROM milestones WHERE id = ? AND user_id = ?", (milestone_id, target_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found")
-        log_audit_event(conn, user_id, "Milestones", f"Deleted milestone #{milestone_id}")
+        log_audit_event(conn, viewer_id, "Milestones", f"Deleted milestone #{milestone_id}")
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 # --- Adviser Feedback ---
 
 
 @app.post("/api/feedback", response_model=DashboardState)
-def create_feedback(body: CreateFeedbackRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def create_feedback(body: CreateFeedbackRequest, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.create_feedback(user_id, body)
+        return supabase_repo.create_feedback(target_id, body)
     with get_connection() as conn:
         conn.execute(
             """
@@ -793,55 +865,59 @@ def create_feedback(body: CreateFeedbackRequest, user_id: int = Depends(get_curr
             VALUES (?, ?, ?, 'Just now', ?, ?, 0, '')
             """,
             (
-                user_id,
+                target_id,
                 body.adviser_name.strip(),
                 _initials_from_name(body.adviser_name),
                 body.comment.strip(),
                 body.section.strip(),
             ),
         )
+        log_audit_event(conn, viewer_id, "Adviser Collaboration", f"Posted adviser feedback on {body.section.strip()}")
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.post("/api/feedback/{feedback_id}/acknowledge", response_model=DashboardState)
-def acknowledge_feedback(feedback_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def acknowledge_feedback(feedback_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.acknowledge_feedback(user_id, feedback_id)
+        return supabase_repo.acknowledge_feedback(target_id, feedback_id)
     with get_connection() as conn:
         conn.execute(
             "UPDATE adviser_feedback SET acknowledged = 1 WHERE id = ? AND user_id = ?",
-            (feedback_id, user_id),
+            (feedback_id, target_id),
         )
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.post("/api/feedback/{feedback_id}/reply", response_model=DashboardState)
 def reply_feedback(
     feedback_id: int,
     body: ReplyFeedbackRequest,
-    user_id: int = Depends(get_current_user_id),
+    ctx: tuple[int, int] = Depends(get_workspace_ctx),
 ) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.reply_feedback(user_id, feedback_id, body.reply.strip())
+        return supabase_repo.reply_feedback(target_id, feedback_id, body.reply.strip())
     with get_connection() as conn:
         conn.execute(
             "UPDATE adviser_feedback SET reply = ?, acknowledged = 1 WHERE id = ? AND user_id = ?",
-            (body.reply.strip(), feedback_id, user_id),
+            (body.reply.strip(), feedback_id, target_id),
         )
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.delete("/api/feedback/{feedback_id}", response_model=DashboardState)
-def delete_feedback(feedback_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def delete_feedback(feedback_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.delete_feedback(user_id, feedback_id)
+        return supabase_repo.delete_feedback(target_id, feedback_id)
     with get_connection() as conn:
-        conn.execute("DELETE FROM adviser_feedback WHERE id = ? AND user_id = ?", (feedback_id, user_id))
+        conn.execute("DELETE FROM adviser_feedback WHERE id = ? AND user_id = ?", (feedback_id, target_id))
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 # --- Profile & Preferences ---
@@ -972,7 +1048,8 @@ def export_workspace(user_id: int = Depends(get_current_user_id)) -> DashboardSt
 
 
 @app.post("/api/consultations", response_model=DashboardState)
-def create_consultation(body: CreateConsultationRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def create_consultation(body: CreateConsultationRequest, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     with get_connection() as conn:
         conn.execute(
             """
@@ -980,7 +1057,7 @@ def create_consultation(body: CreateConsultationRequest, user_id: int = Depends(
             VALUES (?, ?, ?, ?, ?, ?, ?, 0)
             """,
             (
-                user_id,
+                target_id,
                 body.adviser_name.strip(),
                 body.date_label.strip(),
                 body.modality.strip(),
@@ -989,33 +1066,35 @@ def create_consultation(body: CreateConsultationRequest, user_id: int = Depends(
                 body.follow_up.strip(),
             ),
         )
-        log_audit_event(conn, user_id, "Adviser Collaboration", f"Logged consultation '{body.topic.strip()}'")
+        log_audit_event(conn, viewer_id, "Adviser Collaboration", f"Logged consultation '{body.topic.strip()}'")
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.post("/api/consultations/{consultation_id}/toggle", response_model=DashboardState)
-def toggle_consultation(consultation_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def toggle_consultation(consultation_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     with get_connection() as conn:
         cur = conn.execute(
             "UPDATE consultations SET completed = CASE WHEN completed = 1 THEN 0 ELSE 1 END WHERE id = ? AND user_id = ?",
-            (consultation_id, user_id),
+            (consultation_id, target_id),
         )
         if cur.rowcount == 0:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consultation record not found")
-        log_audit_event(conn, user_id, "Adviser Collaboration", f"Updated consultation follow-up #{consultation_id}")
+        log_audit_event(conn, viewer_id, "Adviser Collaboration", f"Updated consultation follow-up #{consultation_id}")
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 @app.delete("/api/consultations/{consultation_id}", response_model=DashboardState)
-def delete_consultation(consultation_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+def delete_consultation(consultation_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
+    viewer_id, target_id = ctx
     with get_connection() as conn:
-        cur = conn.execute("DELETE FROM consultations WHERE id = ? AND user_id = ?", (consultation_id, user_id))
+        cur = conn.execute("DELETE FROM consultations WHERE id = ? AND user_id = ?", (consultation_id, target_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consultation record not found")
         conn.commit()
-    return build_dashboard_state(user_id)
+    return build_dashboard_state(viewer_id, target_id)
 
 
 # --- Research Resource Repository ---

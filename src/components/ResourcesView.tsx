@@ -132,24 +132,22 @@ export default function ResourcesView({
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
           />
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (showForm) resetForm()
-            else setShowForm(true)
-          }}
-          className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-900"
-        >
-          <Icon
-            name={showForm ? "close" : "plus"}
-            className="size-4 text-amber-300"
-          />
-          {showForm
-            ? "Cancel"
-            : canManage
-              ? "Publish resource"
-              : "Add resource entry"}
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => {
+              if (showForm) resetForm()
+              else setShowForm(true)
+            }}
+            className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-900"
+          >
+            <Icon
+              name={showForm ? "close" : "plus"}
+              className="size-4 text-amber-300"
+            />
+            {showForm ? "Cancel" : "Publish resource"}
+          </button>
+        )}
       </div>
 
       {/* Category Filter Pills */}
@@ -294,22 +292,26 @@ export default function ResourcesView({
                   <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
                     {res.file_type}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => openEdit(res)}
-                    title="Edit resource"
-                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-blue-700"
-                  >
-                    <Icon name="edit" className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteResource(res.id)}
-                    title="Remove resource"
-                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                  >
-                    <Icon name="trash" className="size-3.5" />
-                  </button>
+                  {canManage && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(res)}
+                        title="Edit resource"
+                        className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-blue-700"
+                      >
+                        <Icon name="edit" className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteResource(res.id)}
+                        title="Remove resource"
+                        className="cursor-pointer rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Icon name="trash" className="size-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 

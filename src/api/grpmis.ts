@@ -209,6 +209,15 @@ export class ApiError extends Error {
 }
 
 const TOKEN_STORAGE_KEY = "grpmis_token"
+let activeTargetStudentId: number | null = null
+
+export function setTargetStudentId(id: number | null): void {
+  activeTargetStudentId = id
+}
+
+export function getTargetStudentId(): number | null {
+  return activeTargetStudentId
+}
 
 export function getStoredToken(): string | null {
   return window.localStorage.getItem(TOKEN_STORAGE_KEY)
@@ -230,6 +239,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
   if (token) {
     headers.set("Authorization", `Bearer ${token}`)
+  }
+  if (activeTargetStudentId !== null) {
+    headers.set("X-Target-Student-Id", String(activeTargetStudentId))
   }
 
   const response = await fetch(path, { ...options, headers })

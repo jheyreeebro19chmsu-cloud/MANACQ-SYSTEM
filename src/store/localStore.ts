@@ -7,6 +7,8 @@ import type { DashboardState, SystemRole } from "../api/grpmis"
 const STORAGE_KEY = "grpmis_local_state_v4"
 const ACCOUNTS_STORAGE_KEY = "grpmis_local_accounts_v1"
 const SESSION_EMAIL_KEY = "grpmis_local_session_email_v1"
+const SHARED_RESOURCES_KEY = "grpmis_shared_resources_v1"
+const SHARED_EVALUATIONS_KEY = "grpmis_shared_evaluations_v1"
 const AUDIT_STORAGE_KEY = "grpmis_audit_log_v1"
 
 export interface LocalAccount {
@@ -767,13 +769,54 @@ export function createSeedState(
   }
 }
 
+export function createBlankState(
+  email: string,
+  overrides?: { full_name?: string; role?: string; program?: string },
+): DashboardState {
+  const cleanEmail = email.trim().toLowerCase()
+  const full_name =
+    overrides?.full_name?.trim() || deriveNameFromEmail(cleanEmail).full_name
+  const initials = deriveInitials(full_name)
+  const role = overrides?.role || "Graduate Student"
+  const program =
+    overrides?.program?.trim() || "Master of Science in Education · Thesis Track"
+  const institutionalResources = createSeedState(cleanEmail, overrides).resources
+
+  return {
+    user: {
+      id: 1,
+      email: cleanEmail,
+      full_name,
+      initials,
+      role,
+      program,
+    },
+    research_progress: 0,
+    readiness_score: 0,
+    feedback_reviewed: true,
+    strict_privacy: true,
+    email_updates: true,
+    notifications_read: true,
+    progress_items: [],
+    research_topics: [],
+    publications: [],
+    milestones: [],
+    feedback: [],
+    consultations: [],
+    resources: institutionalResources,
+    managed_users: [],
+    evaluations: [],
+    reports: [],
+  }
+}
+
 export function recalcMetrics(state: DashboardState): DashboardState {
   const research_progress = state.progress_items.length
     ? Math.round(
         state.progress_items.reduce((acc, item) => acc + item.value, 0) /
           state.progress_items.length,
       )
-    : state.research_progress
+    : 0
 
   let totalChecks = 0
   let passedChecks = 0
@@ -782,9 +825,7 @@ export function recalcMetrics(state: DashboardState): DashboardState {
     passedChecks += pub.checks.filter(Boolean).length
   }
   const readiness_score =
-    totalChecks > 0
-      ? Math.round((passedChecks / totalChecks) * 100)
-      : state.readiness_score
+    totalChecks > 0 ? Math.round((passedChecks / totalChecks) * 100) : 0
   const feedback_reviewed = state.feedback.length
     ? state.feedback.every((f) => f.acknowledged)
     : true
@@ -825,9 +866,193 @@ export function loadLocalState(
   } catch {
     // ignore corrupted local storage
   }
-  const seeded = recalcMetrics(createSeedState(email, overrides))
-  saveLocalState(seeded)
-  return seeded
+  const cleanEmail = (email || "").trim().toLowerCase()
+  const isDefaultDemo = DEFAULT_ACCOUNTS.some(
+    (a) => a.email.toLowerCase() === cleanEmail,
+  )
+  const initial = isDefaultDemo
+    ? recalcMetrics(createSeedState(email, overrides))
+    : createBlankState(email || "student@chmsu.edu.ph", overrides)
+  saveLocalState(initial)
+  return initial
+}
+
+export function loadSharedResources(fallbackResources: DashboardState["resources"]): DashboardState["resources"] {
+  try {
+    const raw = window.localStorage.getItem(SHARED_RESOURCES_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as DashboardState["resources"]
+      if (Array.isArray(parsed)) return parsed
+    }
+  } catch {
+    // ignore
+  }
+  saveSharedResources(fallbackResources)
+  return fallbackResources
+}
+
+export function saveSharedResources(resources: DashboardState["resources"]): void {
+  try {
+    window.localStorage.setItem(SHARED_RESOURCES_KEY, JSON.stringify(resources))
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSharedEvaluations(fallback: DashboardState["evaluations"]): DashboardState["evaluations"] {
+  try {
+    const raw = window.localStorage.getItem(SHARED_EVALUATIONS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as DashboardState["evaluations"]
+      if (Array.isArray(parsed)) return parsed
+    }
+  } catch {
+    // ignore
+  }
+  saveSharedEvaluations(fallback)
+  return fallback
+}
+
+export function saveSharedEvaluations(evaluations: DashboardState["evaluations"]): void {
+  try {
+    window.localStorage.setItem(SHARED_EVALUATIONS_KEY, JSON.stringify(evaluations))
+  } catch {
+    // ignore
+  }
+}
+
+function readRawStateOnly(email: string): DashboardState | null {
+  try {
+    const raw = window.localStorage.getItem(stateKeyForEmail(email))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as DashboardState
+    return parsed && parsed.user ? recalcMetrics(parsed) : null
+  } catch {
+    return null
+  }
+}
+
+export function buildSyncedManagedUsers(): DashboardState["managed_users"] {
+  const accounts = loadLocalAccounts()
+  return accounts.map((acct, index) => {
+    const existing = readRawStateOnly(acct.email)
+    const isDefaultDemo = DEFAULT_ACCOUNTS.some(
+      (d) => d.email.toLowerCase() === acct.email.toLowerCase(),
+    )
+    const st =
+      existing ||
+      (isDefaultDemo
+        ? recalcMetrics(createSeedState(acct.email, acct))
+        : createBlankState(acct.email, acct))
+    const leadTopic = st.research_topics[0]
+    const leadPub = st.publications[0]
+    return {
+      id: index + 1,
+      full_name: st.user.full_name,
+      email: st.user.email,
+      role: st.user.role,
+      program: st.user.program,
+      active: true,
+      research_progress: st.research_progress,
+      research_stage: leadTopic
+        ? leadTopic.phase
+        : st.user.role === "Faculty Adviser"
+          ? "Adviser Review"
+          : "Not Started",
+      publication_status: leadPub
+        ? leadPub.status
+        : st.user.role === "Faculty Adviser"
+          ? "Published"
+          : "None",
+    }
+  })
+}
+
+export function loadSyncedWorkspace(
+  viewerEmail: string,
+  targetStudentEmail?: string | null,
+  overrides?: { full_name?: string; role?: string; program?: string },
+): DashboardState {
+  const viewerState = loadLocalState(viewerEmail, overrides)
+  const sharedResources = loadSharedResources(viewerState.resources)
+  const sharedEvaluations = loadSharedEvaluations(viewerState.evaluations)
+  const syncedUsers = buildSyncedManagedUsers()
+
+  if (
+    viewerState.user.role === "Faculty Adviser" &&
+    targetStudentEmail &&
+    targetStudentEmail.toLowerCase() !== viewerEmail.toLowerCase()
+  ) {
+    const acct = loadLocalAccounts().find(
+      (a) => a.email.toLowerCase() === targetStudentEmail.toLowerCase(),
+    )
+    const studentState = loadLocalState(
+      targetStudentEmail,
+      acct
+        ? { full_name: acct.full_name, role: acct.role, program: acct.program }
+        : undefined,
+    )
+    return {
+      ...studentState,
+      user: viewerState.user,
+      strict_privacy: viewerState.strict_privacy,
+      email_updates: viewerState.email_updates,
+      notifications_read: viewerState.notifications_read,
+      resources: sharedResources,
+      evaluations: sharedEvaluations,
+      managed_users: syncedUsers,
+    }
+  }
+
+  return {
+    ...viewerState,
+    resources: sharedResources,
+    evaluations: sharedEvaluations,
+    managed_users: syncedUsers,
+  }
+}
+
+export function saveSyncedWorkspace(
+  nextState: DashboardState,
+  targetStudentEmail?: string | null,
+): void {
+  saveSharedResources(nextState.resources)
+  saveSharedEvaluations(nextState.evaluations)
+
+  if (
+    nextState.user.role === "Faculty Adviser" &&
+    targetStudentEmail &&
+    targetStudentEmail.toLowerCase() !== nextState.user.email.toLowerCase()
+  ) {
+    const existingStudent = loadLocalState(targetStudentEmail)
+    const updatedStudent: DashboardState = recalcMetrics({
+      ...existingStudent,
+      progress_items: nextState.progress_items,
+      research_topics: nextState.research_topics,
+      publications: nextState.publications,
+      milestones: nextState.milestones,
+      feedback: nextState.feedback,
+      consultations: nextState.consultations,
+      reports: nextState.reports,
+      resources: nextState.resources,
+      evaluations: nextState.evaluations,
+    })
+    saveLocalState(updatedStudent)
+
+    const existingFaculty = loadLocalState(nextState.user.email)
+    saveLocalState({
+      ...existingFaculty,
+      user: nextState.user,
+      strict_privacy: nextState.strict_privacy,
+      email_updates: nextState.email_updates,
+      notifications_read: nextState.notifications_read,
+      resources: nextState.resources,
+      evaluations: nextState.evaluations,
+    })
+    return
+  }
+
+  saveLocalState(nextState)
 }
 
 export function saveLocalState(state: DashboardState): void {

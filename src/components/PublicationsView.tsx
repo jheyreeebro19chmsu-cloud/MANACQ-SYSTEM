@@ -46,6 +46,7 @@ interface PublicationsViewProps {
   publications: Publication[]
   readinessScore: number
   defaultAuthor: string
+  facultyMode?: boolean
   onCreatePublication: (payload: CreatePublicationPayload) => Promise<void>
   onUpdatePublication: (
     id: number,
@@ -58,6 +59,7 @@ export default function PublicationsView({
   publications,
   readinessScore,
   defaultAuthor,
+  facultyMode = false,
   onCreatePublication,
   onUpdatePublication,
   onDeletePublication,
@@ -196,17 +198,19 @@ export default function PublicationsView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (showForm) resetForm()
-              else setShowForm(true)
-            }}
-            className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-blue-950 shadow-md hover:bg-blue-50"
-          >
-            <Icon name={showForm ? "close" : "plus"} className="size-4" />
-            {showForm ? "Cancel" : "Add manuscript"}
-          </button>
+          {!facultyMode && (
+            <button
+              type="button"
+              onClick={() => {
+                if (showForm) resetForm()
+                else setShowForm(true)
+              }}
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-blue-950 shadow-md hover:bg-blue-50"
+            >
+              <Icon name={showForm ? "close" : "plus"} className="size-4" />
+              {showForm ? "Cancel" : "Add manuscript"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -426,22 +430,24 @@ export default function PublicationsView({
                       {pub.status}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(pub)}
-                      className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-700"
-                    >
-                      <Icon name="edit" className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeletePublication(pub.id)}
-                      className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <Icon name="trash" className="size-4" />
-                    </button>
-                  </div>
+                  {!facultyMode && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(pub)}
+                        className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-700"
+                      >
+                        <Icon name="edit" className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeletePublication(pub.id)}
+                        className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Icon name="trash" className="size-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <h3 className="mt-3 font-display text-base font-extrabold text-slate-950">

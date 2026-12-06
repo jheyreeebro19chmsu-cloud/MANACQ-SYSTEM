@@ -134,14 +134,23 @@ def create_user_account(
     existing = _req("GET", "grpmis_users", params={"email": f"eq.{email}", "select": "id"})
     if existing:
         return None
-    return seed_or_get_user(
-        email,
-        full_name,
-        initials,
-        role=role,
-        program=program,
-        default_password=password,
+    created = _req(
+        "POST",
+        "grpmis_users",
+        json={
+            "email": email,
+            "full_name": full_name,
+            "initials": initials,
+            "role": role,
+            "program": program,
+            "research_progress": 0,
+            "readiness_score": 0,
+            "notifications_read": True,
+            "password_hash": hash_password(password),
+        },
+        prefer_return=True,
     )
+    return created[0] if created else None
 
 
 def seed_or_get_user(

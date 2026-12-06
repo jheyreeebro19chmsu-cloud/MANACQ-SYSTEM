@@ -560,6 +560,99 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
     conn.commit()
 
 
+def seed_institutional_resources(conn: sqlite3.Connection, user_id: int) -> None:
+    if conn.execute("SELECT COUNT(*) AS cnt FROM resources WHERE user_id = ?", (user_id,)).fetchone()["cnt"] == 0:
+        conn.executemany(
+            """
+            INSERT INTO resources (user_id, title, category, file_type, description, version, content_preview)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    user_id,
+                    "CHMSU Graduate Thesis & Dissertation Formatting Manual",
+                    "Research Guidelines",
+                    "PDF Guide",
+                    "Official institutional style guide covering margins, pagination, preliminary pages, and APA 7th edition citations.",
+                    "v2026.2",
+                    "# CHMSU Graduate Thesis Formatting Standard\n- Margins: 1.5 in left, 1.0 in top/right/bottom\n- Font: Times New Roman 12pt or Public Sans 11pt\n- Citation Style: APA 7th Edition\n- Required Sections: Title Page, Approval Sheet, Abstract, Chapters 1-5, References, Appendices.",
+                ),
+                (
+                    user_id,
+                    "IMRaD & Thesis Proposal Manuscript Template",
+                    "Research Templates",
+                    "DOCX / MD",
+                    "Structured graduate proposal and IMRaD manuscript template with pre-formatted headings, abstract limits, and tables.",
+                    "v2026.1",
+                    "# Graduate Research Proposal Template\n## Chapter 1: Introduction\n- Background of the Study\n- Statement of the Problem\n- Conceptual Framework\n## Chapter 2: Review of Related Literature\n## Chapter 3: Methodology\n- Research Design, Respondents, Instrument Validity & Reliability, Ethical Considerations.",
+                ),
+                (
+                    user_id,
+                    "CHMSU Journal Submission & Peer-Review Guidelines",
+                    "Publication Guidelines",
+                    "PDF Guide",
+                    "Checklist for Scopus/CHED-recognized journal targeting, similarity thresholds (<15%), and peer-review response letters.",
+                    "v2026.1",
+                    "# Publication & Peer-Review Guidelines\n1. Verify target journal indexing (CHED / ASEAN Citation Index / Scopus).\n2. Ensure plagiarism similarity index is below 15%.\n3. Prepare itemized Response to Reviewers matrix for revisions.",
+                ),
+                (
+                    user_id,
+                    "Research Ethics Committee (REC) Protocol & Data Privacy Policy",
+                    "Institutional Research Policies",
+                    "Policy Doc",
+                    "University policy on human participant consent, anonymization, data retention, and Data Privacy Act (RA 10173) compliance.",
+                    "v2025.4",
+                    "# Institutional Research Ethics & Privacy Policy\n- All studies involving human participants require REC clearance prior to fieldwork.\n- Store informed consent forms securely and strip direct identifiers from analytic datasets.",
+                ),
+                (
+                    user_id,
+                    "REC Form 2A · Ethics Clearance & Adviser Endorsement Form",
+                    "Research Forms",
+                    "Fillable Form",
+                    "Official routing form required before proposal defense and ethics board evaluation.",
+                    "v2026.1",
+                    "# REC Form 2A — Ethics Clearance Application\n- Researcher Name:\n- Graduate Program:\n- Research Title:\n- Assigned Adviser Signature:\n- Attached Instruments & Consent Form Checklist.",
+                ),
+                (
+                    user_id,
+                    "Quantitative & Qualitative Data Analysis Workshop Pack",
+                    "Relevant Learning Materials",
+                    "Workshop Deck",
+                    "Applied reference covering Cronbach's alpha, Shapiro-Wilk tests, ANCOVA, and Braun & Clarke thematic coding.",
+                    "v2026.1",
+                    "# Graduate Data Analysis Reference\n- Reliability: Cronbach's alpha >= 0.70\n- Parametric tests: Verify normality (Shapiro-Wilk) and homogeneity (Levene).\n- Qualitative rigor: Member checking and inter-coder agreement.",
+                ),
+            ],
+        )
+
+
+def create_blank_user(
+    conn: sqlite3.Connection,
+    email: str,
+    full_name: str,
+    initials: str,
+    *,
+    role: str = "Graduate Student",
+    program: str = "Master of Science in Education · Thesis Track",
+    password: str = "",
+) -> int:
+    pw_hash = hash_password(password) if password else ""
+    cur = conn.execute(
+        """
+        INSERT INTO users (
+            email, full_name, initials, role, program,
+            research_progress, readiness_score, notifications_read, password_hash
+        )
+        VALUES (?, ?, ?, ?, ?, 0, 0, 1, ?)
+        """,
+        (email, full_name, initials, role, program, pw_hash),
+    )
+    user_id = int(cur.lastrowid)
+    seed_institutional_resources(conn, user_id)
+    conn.commit()
+    return user_id
+
+
 def seed_default_user(
     conn: sqlite3.Connection,
     email: str,
