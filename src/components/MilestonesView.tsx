@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { CreateMilestonePayload, Milestone } from "../api/grpmis";
+import type { CreateMilestonePayload, Milestone, UpdateMilestonePayload } from "../api/grpmis";
 import { Icon } from "./Icons";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -8,6 +8,7 @@ const STATUSES = ["Priority", "Scheduled", "Upcoming", "Optional"];
 interface MilestonesViewProps {
   milestones: Milestone[];
   onCreateMilestone: (payload: CreateMilestonePayload) => Promise<void>;
+  onUpdateMilestone: (id: number, payload: UpdateMilestonePayload) => Promise<void>;
   onToggleMilestone: (id: number) => Promise<void>;
   onDeleteMilestone: (id: number) => Promise<void>;
 }
@@ -15,10 +16,12 @@ interface MilestonesViewProps {
 export default function MilestonesView({
   milestones,
   onCreateMilestone,
+  onUpdateMilestone,
   onToggleMilestone,
   onDeleteMilestone,
 }: MilestonesViewProps) {
   const [filter, setFilter] = useState<"All" | "Active" | "Completed" | "Priority">("All");
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [day, setDay] = useState("15");
   const [month, setMonth] = useState("DEC");
@@ -36,18 +39,40 @@ export default function MilestonesView({
     return true;
   });
 
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle("");
+    setDay("15");
+    setMonth("DEC");
+    setMeta("");
+    setStatus("Upcoming");
+  };
+
+  const openEdit = (item: Milestone) => {
+    setEditingId(item.id);
+    setTitle(item.title);
+    setDay(item.date);
+    setMonth(item.month);
+    setMeta(item.meta);
+    setStatus(item.status);
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim()) return;
-    await onCreateMilestone({
+    const payload: CreateMilestonePayload = {
       date: day.trim().padStart(2, "0").slice(0, 2),
       month,
       title: title.trim(),
       meta: meta.trim() || "Scheduled requirement",
       status,
-    });
-    setTitle("");
-    setMeta("");
+    };
+    if (editingId !== null) {
+      await onUpdateMilestone(editingId, payload);
+    } else {
+      await onCreateMilestone(payload);
+    }
+    resetForm();
   };
 
   return (
@@ -167,14 +192,24 @@ export default function MilestonesView({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onDeleteMilestone(item.id)}
-                    title="Delete milestone"
-                    className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                  >
-                    <Icon name="trash" className="size-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      title="Edit milestone"
+                      className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-700"
+                    >
+                      <Icon name="edit" className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteMilestone(item.id)}
+                      title="Delete milestone"
+                      className="cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Icon name="trash" className="size-4" />
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -187,7 +222,7 @@ export default function MilestonesView({
           className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6"
         >
           <div className="font-display text-lg font-extrabold text-slate-950">
-            Add Milestone Entry
+            {editingId !== null ? "Edit Milestone Entry" : "Add Milestone Entry"}
           </div>
           <p className="mt-1 text-xs text-slate-400">
             Schedule defense dates, chapter deadlines, ethics renewals, or consultations.
@@ -258,13 +293,24 @@ export default function MilestonesView({
               </select>
             </label>
 
-            <button
-              type="submit"
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-blue-900"
-            >
-              <Icon name="plus" className="size-4 text-amber-300" />
-              Add milestone to calendar
-            </button>
+            <div className="flex gap-2">
+              {editingId !== null && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="cursor-pointer rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="submit"
+                className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-blue-900"
+              >
+                <Icon name={editingId !== null ? "check" : "plus"} className="size-4 text-amber-300" />
+                {editingId !== null ? "Save milestone changes" : "Add milestone to calendar"}
+              </button>
+            </div>
           </div>
         </form>
       </div>

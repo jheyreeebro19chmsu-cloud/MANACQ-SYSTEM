@@ -173,6 +173,7 @@ export type CreatePublicationPayload = Omit<Publication, "id">;
 export type UpdatePublicationPayload = Partial<CreatePublicationPayload>;
 
 export type CreateMilestonePayload = Omit<Milestone, "id" | "completed">;
+export type UpdateMilestonePayload = Partial<CreateMilestonePayload>;
 
 export interface CreateFeedbackPayload {
   adviser_name: string;
@@ -182,6 +183,7 @@ export interface CreateFeedbackPayload {
 
 export type CreateConsultationPayload = Omit<ConsultationRecord, "id" | "completed">;
 export type CreateResourcePayload = Omit<ResourceItem, "id" | "updated_at">;
+export type UpdateResourcePayload = Partial<CreateResourcePayload>;
 export type CreateManagedUserPayload = Omit<ManagedUser, "id" | "active">;
 export type UpdateManagedUserPayload = Partial<Omit<ManagedUser, "id" | "full_name" | "email">>;
 export type CreateEvaluationPayload = Omit<EvaluationItem, "id" | "created_at">;
@@ -196,6 +198,22 @@ export interface ProfileUpdatePayload {
   full_name?: string;
   role?: string;
   program?: string;
+}
+
+export interface SignupPayload {
+  full_name: string;
+  email: string;
+  password: string;
+  role: string;
+  program: string;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 const TOKEN_STORAGE_KEY = "grpmis_token";
@@ -224,8 +242,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   const response = await fetch(path, { ...options, headers });
   if (!response.ok) {
-    const detail = await response.text().catch(() => response.statusText);
-    throw new Error(detail || `Request failed (${response.status})`);
+    let message = response.statusText || `Request failed (${response.status})`;
+    const text = await response.text().catch(() => "");
+    if (text) {
+      try {
+        const parsed = JSON.parse(text) as { detail?: string };
+        message = parsed.detail || text;
+      } catch {
+        message = text;
+      }
+    }
+    throw new ApiError(response.status, message);
   }
   return (await response.json()) as T;
 }
@@ -235,6 +262,12 @@ export const grpmisApi = {
     return request<LoginResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
+    });
+  },
+  signup(payload: SignupPayload) {
+    return request<LoginResponse>("/api/auth/signup", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
   },
   fetchDashboard() {
@@ -316,6 +349,12 @@ export const grpmisApi = {
       body: JSON.stringify(payload),
     });
   },
+  updateMilestone(milestoneId: number, payload: UpdateMilestonePayload) {
+    return request<DashboardState>(`/api/milestones/${milestoneId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
   toggleMilestone(milestoneId: number) {
     return request<DashboardState>(`/api/milestones/${milestoneId}/toggle`, {
       method: "POST",
@@ -373,6 +412,12 @@ export const grpmisApi = {
   createResource(payload: CreateResourcePayload) {
     return request<DashboardState>("/api/resources", {
       method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateResource(resourceId: number, payload: UpdateResourcePayload) {
+    return request<DashboardState>(`/api/resources/${resourceId}`, {
+      method: "PATCH",
       body: JSON.stringify(payload),
     });
   },

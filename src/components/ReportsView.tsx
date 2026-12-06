@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { DashboardState, GenerateReportPayload, ReportItem } from "../api/grpmis";
-import { Icon } from "./Icons";
+import { Icon, Modal } from "./Icons";
 
 const REPORT_TYPES = [
   "Semester Progress Summary",
@@ -35,6 +35,7 @@ export default function ReportsView({
   const [title, setTitle] = useState("Semester Progress Summary — AY 2026–2027");
   const [reportType, setReportType] = useState(REPORT_TYPES[0]);
   const [notes, setNotes] = useState("");
+  const [previewReport, setPreviewReport] = useState<ReportItem | null>(null);
 
   const completedMilestones = state.milestones.filter((m) => m.completed).length;
 
@@ -240,6 +241,14 @@ export default function ReportsView({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    onClick={() => setPreviewReport(report)}
+                    title="Preview report"
+                    className="cursor-pointer rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => exportReportMarkdown(report)}
                     title="Download Markdown report"
                     className="flex cursor-pointer items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-800"
@@ -280,6 +289,58 @@ export default function ReportsView({
           ))
         )}
       </div>
+
+      {previewReport && (
+        <Modal
+          wide
+          title={previewReport.title}
+          description={`${previewReport.report_type} · Generated ${previewReport.created_at}`}
+          onClose={() => setPreviewReport(null)}
+        >
+          <div className="grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-4 text-center">
+            <div>
+              <div className="font-display text-xl font-extrabold text-blue-950">
+                {previewReport.research_progress}%
+              </div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">Progress</div>
+            </div>
+            <div>
+              <div className="font-display text-xl font-extrabold text-emerald-700">
+                {previewReport.readiness_score}/100
+              </div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">Readiness</div>
+            </div>
+            <div>
+              <div className="font-display text-xl font-extrabold text-amber-700">
+                {previewReport.completed_milestones}
+              </div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">Milestones Done</div>
+            </div>
+          </div>
+          <div className="mt-4 rounded-xl border border-slate-200 p-4 text-xs leading-6 text-slate-600">
+            <div className="font-bold text-slate-800">Executive Remarks</div>
+            <p className="mt-1">{previewReport.notes || "No executive remarks recorded."}</p>
+          </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <Icon name="print" className="size-3.5" />
+              Print
+            </button>
+            <button
+              type="button"
+              onClick={() => exportReportMarkdown(previewReport)}
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-blue-950 px-4 py-2 text-xs font-bold text-white hover:bg-blue-900"
+            >
+              <Icon name="download" className="size-3.5 text-amber-300" />
+              Download .MD
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

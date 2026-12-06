@@ -8,6 +8,8 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+from .auth import hash_password
+
 
 def _resolve_db_path() -> Path:
     if os.environ.get("GRPMIS_DB_PATH"):
@@ -219,8 +221,59 @@ def init_db() -> None:
         _ensure_column(conn, "publications", "revision_status", "TEXT NOT NULL DEFAULT 'None'")
         _ensure_column(conn, "publications", "publication_date", "TEXT NOT NULL DEFAULT ''")
         conn.commit()
-        user_id = seed_default_user(conn, "jhey.ebro@chmsu.edu.ph", "Jhey Ree Ebro", "JE")
-        ensure_user_seed_records(conn, user_id, "Jhey Ree Ebro")
+        seeded_accounts = [
+            (
+                "jhey.ebro@chmsu.edu.ph",
+                "Jhey Ree Ebro",
+                "JE",
+                "Graduate Student",
+                "Master of Science in Education · Thesis Track",
+                "Chmsu@2026",
+            ),
+            (
+                "roberto.reyes@chmsu.edu.ph",
+                "Dr. Roberto Reyes",
+                "RR",
+                "Faculty Adviser",
+                "College of Education · Graduate Faculty",
+                "Adviser@2026",
+            ),
+            (
+                "andrea.lim@chmsu.edu.ph",
+                "Dr. Andrea Lim",
+                "AL",
+                "Graduate Program Coordinator",
+                "Graduate School Office · Program Coordination",
+                "Coord@2026",
+            ),
+            (
+                "elena.soriano@chmsu.edu.ph",
+                "Dr. Elena Soriano",
+                "ES",
+                "Research Administrator",
+                "Research & Development Office",
+                "Research@2026",
+            ),
+            (
+                "admin@chmsu.edu.ph",
+                "Engr. Marco Tolentino",
+                "MT",
+                "System Administrator",
+                "MIS & ICT Services · Administration",
+                "Admin@2026",
+            ),
+        ]
+        for acct_email, acct_name, acct_initials, acct_role, acct_prog, acct_pw in seeded_accounts:
+            uid = seed_default_user(
+                conn,
+                acct_email,
+                acct_name,
+                acct_initials,
+                role=acct_role,
+                program=acct_prog,
+                default_password=acct_pw,
+            )
+            ensure_user_seed_records(conn, uid, acct_name)
 
 
 def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: str) -> None:
@@ -509,19 +562,35 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
     conn.commit()
 
 
-def seed_default_user(conn: sqlite3.Connection, email: str, full_name: str, initials: str) -> int:
-    existing = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+def seed_default_user(
+    conn: sqlite3.Connection,
+    email: str,
+    full_name: str,
+    initials: str,
+    *,
+    role: str = "Graduate Student",
+    program: str = "Master of Science in Education · Thesis Track",
+    default_password: str = "",
+) -> int:
+    existing = conn.execute("SELECT id, password_hash FROM users WHERE email = ?", (email,)).fetchone()
     if existing:
         user_id = int(existing["id"])
+        if default_password and not (existing["password_hash"] or ""):
+            conn.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ?",
+                (hash_password(default_password), user_id),
+            )
+            conn.commit()
         ensure_user_seed_records(conn, user_id, full_name)
         return user_id
 
+    pw_hash = hash_password(default_password) if default_password else ""
     cur = conn.execute(
         """
-        INSERT INTO users (email, full_name, initials, role)
-        VALUES (?, ?, ?, 'Graduate Student')
+        INSERT INTO users (email, full_name, initials, role, program, password_hash)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (email, full_name, initials),
+        (email, full_name, initials, role, program, pw_hash),
     )
     user_id = int(cur.lastrowid)
 

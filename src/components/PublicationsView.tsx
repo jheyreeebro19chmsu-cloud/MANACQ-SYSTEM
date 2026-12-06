@@ -462,7 +462,18 @@ export default function PublicationsView({
                   </span>
                   <select
                     value={pub.status}
-                    onChange={(e) => onUpdatePublication(pub.id, { status: e.target.value })}
+                    onChange={(e) => {
+                      const nextStatus = e.target.value;
+                      const today = new Date().toISOString().slice(0, 10);
+                      const patch: UpdatePublicationPayload = { status: nextStatus };
+                      if (nextStatus === "Submitted" && !pub.submission_date) {
+                        patch.submission_date = today;
+                      }
+                      if (nextStatus === "Published" && !pub.publication_date) {
+                        patch.publication_date = today;
+                      }
+                      onUpdatePublication(pub.id, patch);
+                    }}
                     className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-600"
                   >
                     {PUB_STATUSES.map((s) => (

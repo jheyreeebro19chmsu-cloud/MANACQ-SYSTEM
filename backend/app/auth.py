@@ -27,7 +27,7 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, stored_hash: str) -> bool:
     if not stored_hash:
-        return True
+        return False
     try:
         scheme, iter_str, salt, expected_hex = stored_hash.split("$", 3)
         if scheme != "pbkdf2_sha256":

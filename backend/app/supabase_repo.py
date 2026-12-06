@@ -7,6 +7,8 @@ from typing import Any
 
 import httpx
 
+from .auth import hash_password, verify_password
+
 from .schemas import (
     CreateFeedbackRequest,
     CreateMilestoneRequest,
@@ -97,15 +99,89 @@ def _recalc_readiness(user_id: int) -> None:
             _req("PATCH", "grpmis_users", params={"id": f"eq.{user_id}"}, json={"readiness_score": score})
 
 
-def seed_or_get_user(email: str, full_name: str, initials: str) -> dict[str, Any]:
+def authenticate_user(email: str, password: str) -> dict[str, Any] | None:
+    seeded = {
+        "jhey.ebro@chmsu.edu.ph": ("Jhey Ree Ebro", "JE", "Graduate Student", "Master of Science in Education · Thesis Track", "Chmsu@2026"),
+        "roberto.reyes@chmsu.edu.ph": ("Dr. Roberto Reyes", "RR", "Faculty Adviser", "College of Education · Graduate Faculty", "Adviser@2026"),
+        "andrea.lim@chmsu.edu.ph": ("Dr. Andrea Lim", "AL", "Graduate Program Coordinator", "Graduate School Office · Program Coordination", "Coord@2026"),
+        "elena.soriano@chmsu.edu.ph": ("Dr. Elena Soriano", "ES", "Research Administrator", "Research & Development Office", "Research@2026"),
+        "admin@chmsu.edu.ph": ("Engr. Marco Tolentino", "MT", "System Administrator", "MIS & ICT Services · Administration", "Admin@2026"),
+    }
+    if email in seeded:
+        s_name, s_init, s_role, s_prog, s_pw = seeded[email]
+        seed_or_get_user(
+            email,
+            s_name,
+            s_init,
+            role=s_role,
+            program=s_prog,
+            default_password=s_pw,
+        )
+    rows = _req("GET", "grpmis_users", params={"email": f"eq.{email}", "select": "*"})
+    if not rows:
+        return None
+    user = rows[0]
+    if not verify_password(password, user.get("password_hash", "") or ""):
+        return None
+    return user
+
+
+def create_user_account(
+    email: str,
+    full_name: str,
+    initials: str,
+    password: str,
+    role: str,
+    program: str,
+) -> dict[str, Any] | None:
+    existing = _req("GET", "grpmis_users", params={"email": f"eq.{email}", "select": "id"})
+    if existing:
+        return None
+    return seed_or_get_user(
+        email,
+        full_name,
+        initials,
+        role=role,
+        program=program,
+        default_password=password,
+    )
+
+
+def seed_or_get_user(
+    email: str,
+    full_name: str,
+    initials: str,
+    *,
+    role: str = "Graduate Student",
+    program: str = "Master of Science in Education · Thesis Track",
+    default_password: str = "",
+) -> dict[str, Any]:
     rows = _req("GET", "grpmis_users", params={"email": f"eq.{email}", "select": "*"})
     if rows:
-        return rows[0]
+        user = rows[0]
+        if default_password and not (user.get("password_hash") or ""):
+            _req(
+                "PATCH",
+                "grpmis_users",
+                params={"id": f"eq.{user['id']}"},
+                json={"password_hash": hash_password(default_password)},
+            )
+        return user
+
+    payload: dict[str, Any] = {
+        "email": email,
+        "full_name": full_name,
+        "initials": initials,
+        "role": role,
+        "program": program,
+    }
+    if default_password:
+        payload["password_hash"] = hash_password(default_password)
 
     created = _req(
         "POST",
         "grpmis_users",
-        json={"email": email, "full_name": full_name, "initials": initials},
+        json=payload,
         prefer_return=True,
     )
     user = created[0]

@@ -234,26 +234,40 @@ export default function AdminDashboardView({
               Consolidated completion averages and active publication counts per graduate program.
             </p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
-              {programStats.map((stat) => (
-                <div key={stat.program} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-slate-800">{stat.program}</span>
-                    <span className="font-display text-lg font-extrabold text-blue-950">
-                      {stat.avg}%
-                    </span>
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full rounded-full bg-blue-700"
-                      style={{ width: `${stat.avg}%` }}
-                    />
-                  </div>
-                  <div className="mt-2 flex justify-between text-[11px] font-medium text-slate-500">
-                    <span>{stat.count} enrolled researcher{stat.count === 1 ? "" : "s"}</span>
-                    <span>{stat.pubs} manuscript(s) submitted/published</span>
-                  </div>
-                </div>
-              ))}
+              {programStats.map((stat) => {
+                const isSelected = programFilter === stat.program;
+                return (
+                  <button
+                    key={stat.program}
+                    type="button"
+                    onClick={() => setProgramFilter(isSelected ? "All" : stat.program)}
+                    className={`cursor-pointer rounded-xl border p-4 text-left transition ${
+                      isSelected
+                        ? "border-blue-500 bg-blue-50/70 shadow-xs"
+                        : "border-slate-100 bg-slate-50 hover:border-blue-200 hover:bg-blue-50/30"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-800">{stat.program}</span>
+                      <span className="font-display text-lg font-extrabold text-blue-950">
+                        {stat.avg}%
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className="h-full rounded-full bg-blue-700"
+                        style={{ width: `${stat.avg}%` }}
+                      />
+                    </div>
+                    <div className="mt-2 flex justify-between text-[11px] font-medium text-slate-500">
+                      <span>{stat.count} enrolled researcher{stat.count === 1 ? "" : "s"}</span>
+                      <span>
+                        {isSelected ? "Filtered · Click to reset" : `${stat.pubs} manuscript(s) submitted/published`}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

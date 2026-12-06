@@ -50,6 +50,7 @@ export default function ResearchView({
   const [stageLabel, setStageLabel] = useState("");
   const [stageValue, setStageValue] = useState(0);
   const [stageTone, setStageTone] = useState("blue");
+  const [stageDrafts, setStageDrafts] = useState<Record<number, number>>({});
 
   const filteredTopics =
     phaseFilter === "All" ? topics : topics.filter((t) => t.phase === phaseFilter);
@@ -358,16 +359,26 @@ export default function ResearchView({
                     const currentIdx = PHASES.indexOf(topic.phase);
                     const reached = currentIdx >= sIdx;
                     return (
-                      <span
+                      <button
                         key={step}
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                          reached
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-400"
+                        type="button"
+                        onClick={() =>
+                          onUpdateTopic(topic.id, {
+                            phase: step,
+                            progress: step === "Research Completion" ? 100 : topic.progress,
+                          })
+                        }
+                        title={`Set phase to ${step}`}
+                        className={`cursor-pointer rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                          topic.phase === step
+                            ? "bg-blue-950 text-amber-300"
+                            : reached
+                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              : "bg-slate-100 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
                         }`}
                       >
                         {step}
-                      </span>
+                      </button>
                     );
                   })}
                 </div>
@@ -394,44 +405,75 @@ export default function ResearchView({
             </div>
 
             <div className="mt-5 space-y-4">
-              {progressItems.map((item) => (
-                <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-slate-800">{item.label}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-extrabold text-blue-900">{item.value}%</span>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteStage(item.id)}
-                        title="Remove stage"
-                        className="cursor-pointer rounded p-1 text-slate-400 hover:text-rose-600"
-                      >
-                        <Icon name="trash" className="size-3.5" />
-                      </button>
+              {progressItems.map((item) => {
+                const displayVal = stageDrafts[item.id] ?? item.value;
+                const commitSlider = () => {
+                  const next = stageDrafts[item.id];
+                  if (next !== undefined && next !== item.value) {
+                    onUpdateStage(item.id, { value: next });
+                  }
+                  setStageDrafts((prev) => {
+                    const copy = { ...prev };
+                    delete copy[item.id];
+                    return copy;
+                  });
+                };
+                return (
+                  <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-800">{item.label}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-extrabold text-blue-900">{displayVal}%</span>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteStage(item.id)}
+                          title="Remove stage"
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <Icon name="trash" className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={displayVal}
+                      onChange={(e) =>
+                        setStageDrafts((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))
+                      }
+                      onMouseUp={commitSlider}
+                      onTouchEnd={commitSlider}
+                      onKeyUp={commitSlider}
+                      onBlur={commitSlider}
+                      className="mt-2 w-full accent-blue-700"
+                    />
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+                      <span>{item.status}</span>
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateStage(item.id, { value: Math.max(0, item.value - 10) })
+                          }
+                          className="cursor-pointer font-bold text-slate-500 hover:text-slate-800 hover:underline"
+                        >
+                          -10%
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateStage(item.id, { value: Math.min(100, item.value + 10) })
+                          }
+                          className="cursor-pointer font-bold text-blue-700 hover:underline"
+                        >
+                          +10%
+                        </button>
+                      </div>
                     </div>
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={item.value}
-                    onChange={(e) => onUpdateStage(item.id, { value: Number(e.target.value) })}
-                    className="mt-2 w-full accent-blue-700"
-                  />
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-                    <span>{item.status}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateStage(item.id, { value: Math.min(100, item.value + 10) })
-                      }
-                      className="cursor-pointer font-bold text-blue-700 hover:underline"
-                    >
-                      +10%
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <form onSubmit={submitStage} className="mt-5 border-t border-slate-100 pt-4">

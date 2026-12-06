@@ -34,14 +34,61 @@ def run_tests() -> None:
         res = client.get("/api/dashboard")
         assert res.status_code == 401
 
-        # 3. First login sets PBKDF2 password hash
+        # 3. Pre-seeded individual role accounts + strict password verification
+        seeded_role_accounts = [
+            ("jhey.ebro@chmsu.edu.ph", "Chmsu@2026", "Graduate Student"),
+            ("roberto.reyes@chmsu.edu.ph", "Adviser@2026", "Faculty Adviser"),
+            ("andrea.lim@chmsu.edu.ph", "Coord@2026", "Graduate Program Coordinator"),
+            ("elena.soriano@chmsu.edu.ph", "Research@2026", "Research Administrator"),
+            ("admin@chmsu.edu.ph", "Admin@2026", "System Administrator"),
+        ]
+        for acct_email, acct_pw, expected_role in seeded_role_accounts:
+            assert client.post(
+                "/api/auth/login",
+                json={"email": acct_email, "password": "WrongPassword"},
+            ).status_code == 401
+            ok_acct = client.post(
+                "/api/auth/login",
+                json={"email": acct_email, "password": acct_pw},
+            )
+            assert ok_acct.status_code == 200, ok_acct.text
+            assert ok_acct.json()["user"]["role"] == expected_role
+
+        # Unregistered email cannot bypass login
+        assert client.post(
+            "/api/auth/login",
+            json={"email": "unknown.user@chmsu.edu.ph", "password": "AnyPassword123"},
+        ).status_code == 401
+
+        # 4. Sign up creates a new account, blocks duplicates, and enforces password
         email = "researcher.test@chmsu.edu.ph"
-        res = client.post("/api/auth/login", json={"email": email, "password": "SecurePassword123!"})
-        assert res.status_code == 200, res.text
-        token = res.json()["token"]
+        signup_res = client.post(
+            "/api/auth/signup",
+            json={
+                "full_name": "Test Graduate Researcher",
+                "email": email,
+                "password": "SecurePassword123!",
+                "role": "Faculty Adviser",
+                "program": "College of Education",
+            },
+        )
+        assert signup_res.status_code == 201, signup_res.text
+        assert signup_res.json()["user"]["role"] == "Faculty Adviser"
+        token = signup_res.json()["token"]
         headers = {"Authorization": f"Bearer {token}"}
 
-        # 4. Wrong password rejected with 401
+        # Duplicate signup rejected with 409
+        dup_signup = client.post(
+            "/api/auth/signup",
+            json={
+                "full_name": "Duplicate",
+                "email": email,
+                "password": "AnotherPassword123!",
+            },
+        )
+        assert dup_signup.status_code == 409
+
+        # Wrong password rejected with 401
         bad_login = client.post("/api/auth/login", json={"email": email, "password": "WrongPassword"})
         assert bad_login.status_code == 401, "Expected 401 for wrong password"
 
@@ -115,6 +162,7 @@ def run_tests() -> None:
         )
         assert ms_res.status_code == 200
         ms_id = ms_res.json()["milestones"][-1]["id"]
+        assert client.patch(f"/api/milestones/{ms_id}", headers=headers, json={"title": "Updated Final Defense"}).status_code == 200
         assert client.post(f"/api/milestones/{ms_id}/toggle", headers=headers).status_code == 200
         assert client.delete(f"/api/milestones/{ms_id}", headers=headers).status_code == 200
         assert client.post("/api/milestones/999999/toggle", headers=headers).status_code == 404
@@ -188,6 +236,7 @@ def run_tests() -> None:
         )
         assert res_add.status_code == 200
         resource_id = res_add.json()["resources"][0]["id"]
+        assert client.patch(f"/api/resources/{resource_id}", headers=headers, json={"version": "v2"}).status_code == 200
         assert client.delete(f"/api/resources/{resource_id}", headers=headers).status_code == 200
 
         usr_add = client.post(

@@ -5,7 +5,134 @@
 import type { DashboardState, SystemRole } from "../api/grpmis";
 
 const STORAGE_KEY = "grpmis_local_state_v4";
+const ACCOUNTS_STORAGE_KEY = "grpmis_local_accounts_v1";
+const SESSION_EMAIL_KEY = "grpmis_local_session_email_v1";
 const AUDIT_STORAGE_KEY = "grpmis_audit_log_v1";
+
+export interface LocalAccount {
+  email: string;
+  password: string;
+  full_name: string;
+  role: string;
+  program: string;
+}
+
+export const DEFAULT_ACCOUNTS: LocalAccount[] = [
+  {
+    email: "jhey.ebro@chmsu.edu.ph",
+    password: "Chmsu@2026",
+    full_name: "Jhey Ree Ebro",
+    role: "Graduate Student",
+    program: "Master of Science in Education · Thesis Track",
+  },
+  {
+    email: "roberto.reyes@chmsu.edu.ph",
+    password: "Adviser@2026",
+    full_name: "Dr. Roberto Reyes",
+    role: "Faculty Adviser",
+    program: "College of Education · Graduate Faculty",
+  },
+  {
+    email: "andrea.lim@chmsu.edu.ph",
+    password: "Coord@2026",
+    full_name: "Dr. Andrea Lim",
+    role: "Graduate Program Coordinator",
+    program: "Graduate School Office · Program Coordination",
+  },
+  {
+    email: "elena.soriano@chmsu.edu.ph",
+    password: "Research@2026",
+    full_name: "Dr. Elena Soriano",
+    role: "Research Administrator",
+    program: "Research & Development Office",
+  },
+  {
+    email: "admin@chmsu.edu.ph",
+    password: "Admin@2026",
+    full_name: "Engr. Marco Tolentino",
+    role: "System Administrator",
+    program: "MIS & ICT Services · Administration",
+  },
+];
+
+function stateKeyForEmail(email?: string): string {
+  if (!email) return STORAGE_KEY;
+  return `${STORAGE_KEY}_${email.trim().toLowerCase()}`;
+}
+
+export function loadLocalAccounts(): LocalAccount[] {
+  try {
+    const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as LocalAccount[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        // Ensure default admin and student accounts are always present
+        const map = new Map(parsed.map((a) => [a.email.toLowerCase(), a]));
+        for (const def of DEFAULT_ACCOUNTS) {
+          if (!map.has(def.email.toLowerCase())) {
+            map.set(def.email.toLowerCase(), def);
+          }
+        }
+        return Array.from(map.values());
+      }
+    }
+  } catch {
+    // ignore
+  }
+  window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(DEFAULT_ACCOUNTS));
+  return [...DEFAULT_ACCOUNTS];
+}
+
+export function saveLocalAccounts(accounts: LocalAccount[]): void {
+  try {
+    window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+  } catch {
+    // ignore
+  }
+}
+
+export function authenticateLocalAccount(email: string, password: string): LocalAccount {
+  const cleanEmail = email.trim().toLowerCase();
+  const accounts = loadLocalAccounts();
+  const match = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
+  if (!match || match.password !== password) {
+    throw new Error("Invalid institutional email or password.");
+  }
+  window.localStorage.setItem(SESSION_EMAIL_KEY, match.email);
+  return match;
+}
+
+export function registerLocalAccount(payload: {
+  full_name: string;
+  email: string;
+  password: string;
+  role: string;
+  program: string;
+}): LocalAccount {
+  const cleanEmail = payload.email.trim().toLowerCase();
+  const accounts = loadLocalAccounts();
+  if (accounts.some((a) => a.email.toLowerCase() === cleanEmail)) {
+    throw new Error("An account with this institutional email already exists.");
+  }
+  const newAccount: LocalAccount = {
+    email: cleanEmail,
+    password: payload.password,
+    full_name: payload.full_name.trim(),
+    role: payload.role || "Graduate Student",
+    program: payload.program.trim() || "Master of Science in Education · Thesis Track",
+  };
+  saveLocalAccounts([...accounts, newAccount]);
+  window.localStorage.setItem(SESSION_EMAIL_KEY, newAccount.email);
+  return newAccount;
+}
+
+export function getLocalSessionEmail(): string | null {
+  return window.localStorage.getItem(SESSION_EMAIL_KEY);
+}
+
+export function clearLocalSessionEmail(): void {
+  window.localStorage.removeItem(SESSION_EMAIL_KEY);
+}
 
 export interface AuditEntry {
   id: number;
@@ -122,20 +249,31 @@ export function deriveNameFromEmail(email: string): { full_name: string; initial
   return { full_name, initials: deriveInitials(full_name) };
 }
 
-export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardState {
-  const isDefault = email.toLowerCase() === "jhey.ebro@chmsu.edu.ph";
-  const derived = isDefault
-    ? { full_name: "Jhey Ree Ebro", initials: "JE" }
-    : deriveNameFromEmail(email);
+export function createSeedState(
+  email = "jhey.ebro@chmsu.edu.ph",
+  overrides?: { full_name?: string; role?: string; program?: string },
+): DashboardState {
+  const cleanEmail = email.trim().toLowerCase();
+  const known = DEFAULT_ACCOUNTS.find((a) => a.email.toLowerCase() === cleanEmail);
+  const full_name =
+    overrides?.full_name?.trim() ||
+    known?.full_name ||
+    deriveNameFromEmail(cleanEmail).full_name;
+  const initials = deriveInitials(full_name);
+  const role = overrides?.role || known?.role || "Graduate Student";
+  const program =
+    overrides?.program ||
+    known?.program ||
+    "Master of Science in Education · Thesis Track";
 
   return {
     user: {
       id: 1,
-      email,
-      full_name: derived.full_name,
-      initials: derived.initials,
-      role: "Graduate Student",
-      program: "Master of Science in Education · Thesis Track",
+      email: cleanEmail,
+      full_name,
+      initials,
+      role,
+      program,
     },
     research_progress: 71,
     readiness_score: 75,
@@ -207,7 +345,7 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         id: 1,
         title: "Scaffolding Quantitative Reasoning in Blended Teacher Education Classrooms",
         journal: "Philippine Journal of Educational Measurement & Research",
-        authors: `${derived.full_name}, R. Reyes`,
+        authors: `${full_name}, R. Reyes`,
         manuscript_type: "Journal Article",
         status: "Under Peer Review",
         target_date: "2026-12-18",
@@ -222,7 +360,7 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         id: 2,
         title: "Designing Privacy-Preserving Graduate Research Dashboards for State Universities",
         journal: "ASEAN Higher Education Technology Conference 2026",
-        authors: `${derived.full_name}, A. Lim`,
+        authors: `${full_name}, A. Lim`,
         manuscript_type: "Conference Paper",
         status: "Internal Review",
         target_date: "2027-01-25",
@@ -237,7 +375,7 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         id: 3,
         title: "Open-Access Metadata Standards for Regional Graduate Thesis Repositories",
         journal: "Journal of Philippine Librarianship & Information Studies",
-        authors: `${derived.full_name}, A. Lim, M. Santos`,
+        authors: `${full_name}, A. Lim, M. Santos`,
         manuscript_type: "Journal Article",
         status: "Drafting",
         target_date: "2027-03-10",
@@ -252,7 +390,7 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         id: 4,
         title: "Mentorship Communication Patterns and Thesis Completion Outcomes in Public HEIs",
         journal: "CHMSU Graduate Research Journal (Vol. 14, Issue 2)",
-        authors: `${derived.full_name}, R. Reyes`,
+        authors: `${full_name}, R. Reyes`,
         manuscript_type: "Journal Article",
         status: "Published",
         target_date: "2026-08-30",
@@ -410,7 +548,7 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
       },
     ],
     managed_users: [
-      { id: 1, full_name: derived.full_name, email, role: "Graduate Student", program: "Master of Science in Education", active: true, research_progress: 71, research_stage: "Data Collection", publication_status: "Under Peer Review" },
+      { id: 1, full_name, email: cleanEmail, role: "Graduate Student", program: "Master of Science in Education", active: true, research_progress: 71, research_stage: "Data Collection", publication_status: "Under Peer Review" },
       { id: 2, full_name: "Maria Clarisse Villanueva", email: "mc.villanueva@chmsu.edu.ph", role: "Graduate Student", program: "Master of Science in Information Technology", active: true, research_progress: 91, research_stage: "Manuscript Preparation", publication_status: "Accepted" },
       { id: 3, full_name: "Paolo Lorenzo Navarro", email: "pl.navarro@chmsu.edu.ph", role: "Graduate Student", program: "Master of Public Administration", active: true, research_progress: 58, research_stage: "Ethics Review", publication_status: "Drafting" },
       { id: 4, full_name: "Angela Mae Bautista", email: "am.bautista@chmsu.edu.ph", role: "Graduate Student", program: "Doctor of Philosophy in Education", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
@@ -481,9 +619,13 @@ export function recalcMetrics(state: DashboardState): DashboardState {
   };
 }
 
-export function loadLocalState(email?: string): DashboardState {
+export function loadLocalState(
+  email?: string,
+  overrides?: { full_name?: string; role?: string; program?: string },
+): DashboardState {
+  const key = stateKeyForEmail(email);
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw) as DashboardState;
       if (
@@ -499,14 +641,14 @@ export function loadLocalState(email?: string): DashboardState {
   } catch {
     // ignore corrupted local storage
   }
-  const seeded = recalcMetrics(createSeedState(email));
+  const seeded = recalcMetrics(createSeedState(email, overrides));
   saveLocalState(seeded);
   return seeded;
 }
 
 export function saveLocalState(state: DashboardState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(stateKeyForEmail(state.user?.email), JSON.stringify(state));
   } catch {
     // ignore storage quota errors
   }

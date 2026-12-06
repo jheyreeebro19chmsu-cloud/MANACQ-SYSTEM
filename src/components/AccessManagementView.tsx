@@ -12,7 +12,6 @@ import { Icon } from "./Icons";
 interface AccessManagementViewProps {
   currentRole: string;
   users: ManagedUser[];
-  onSwitchActiveRole: (role: SystemRole) => Promise<void>;
   onCreateUser: (payload: CreateManagedUserPayload) => Promise<void>;
   onUpdateUser: (id: number, payload: UpdateManagedUserPayload) => Promise<void>;
   onDeleteUser: (id: number) => Promise<void>;
@@ -94,7 +93,6 @@ const PERMISSION_MATRIX: { module: string; roles: Record<SystemRole, string> }[]
 export default function AccessManagementView({
   currentRole,
   users,
-  onSwitchActiveRole,
   onCreateUser,
   onUpdateUser,
   onDeleteUser,
@@ -126,36 +124,23 @@ export default function AccessManagementView({
 
   return (
     <div className="space-y-6">
-      {/* Active Role Switcher & Permission Preview */}
+      {/* Signed-In Account Permissions (No Role Merging) */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+        <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
               Role-Based Access Control (RBAC)
             </div>
             <h2 className="mt-1 font-display text-xl font-extrabold text-slate-950">
-              Active Session Role: {currentRole}
+              Signed-In Account Role: {currentRole}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Switch active system roles below to preview permissions, Administrative Dashboard visibility, and role-scoped tools.
+              Each role uses an individual login account. Sign out and sign in with another account to access a different role.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {SYSTEM_ROLES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => onSwitchActiveRole(r)}
-                className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                  currentRole === r
-                    ? "bg-blue-950 text-white shadow-md"
-                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50"
-                }`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
+          <span className="inline-flex w-fit items-center rounded-full bg-blue-950 px-4 py-2 text-xs font-bold text-amber-300">
+            {currentRole}
+          </span>
         </div>
 
         <div className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">

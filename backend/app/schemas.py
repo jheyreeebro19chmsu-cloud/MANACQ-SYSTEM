@@ -19,6 +19,14 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
+class SignupRequest(BaseModel):
+    full_name: str = Field(min_length=2)
+    email: str = Field(min_length=3)
+    password: str = Field(min_length=6)
+    role: str = Field(default="Graduate Student")
+    program: str = Field(default="Master of Science in Education · Thesis Track")
+
+
 class UserProfile(BaseModel):
     id: int
     email: str
@@ -253,6 +261,14 @@ class CreateMilestoneRequest(BaseModel):
     status: str = Field(default="Upcoming")
 
 
+class UpdateMilestoneRequest(BaseModel):
+    date: str | None = None
+    month: str | None = None
+    title: str | None = None
+    meta: str | None = None
+    status: str | None = None
+
+
 class CreateFeedbackRequest(BaseModel):
     adviser_name: str = Field(default="Dr. Roberto Reyes")
     comment: str = Field(min_length=3)
@@ -279,6 +295,15 @@ class CreateResourceRequest(BaseModel):
     description: str = Field(default="")
     version: str = Field(default="v2026.1")
     content_preview: str = Field(default="")
+
+
+class UpdateResourceRequest(BaseModel):
+    title: str | None = None
+    category: str | None = None
+    file_type: str | None = None
+    description: str | None = None
+    version: str | None = None
+    content_preview: str | None = None
 
 
 class CreateManagedUserRequest(BaseModel):

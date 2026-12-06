@@ -1,6 +1,6 @@
 import { useRef, type ChangeEvent } from "react";
 import type { DashboardState } from "../api/grpmis";
-import type { AuditEntry } from "../store/localStore";
+import { canAccessAdminDashboard, canManageUsers, type AuditEntry } from "../store/localStore";
 import { Icon, type IconName } from "./Icons";
 
 interface SystemFunctionsViewProps {
@@ -142,36 +142,44 @@ export default function SystemFunctionsView({
       actionLabel: "Open Resource Repository",
       onAction: () => onNavigate("Resource Repository"),
     },
-    {
-      title: "Administrative Dashboard & Evaluation",
-      icon: "report",
-      color: "emerald",
-      metric: `${state.managed_users.filter((u) => u.role === "Graduate Student").length} students`,
-      description:
-        "Consolidated program-level progress monitoring, completion statistics, publication tracking, and ISO/TAM pilot evaluation metrics.",
-      capabilities: [
-        "Monitor cohort progress & publication status",
-        "Export program-level reports & CSVs",
-        "Collect & analyze pilot evaluation scores",
-      ],
-      actionLabel: "Open Admin Dashboard",
-      onAction: () => onNavigate("Admin Dashboard"),
-    },
-    {
-      title: "User & Access Management (RBAC)",
-      icon: "sliders",
-      color: "violet",
-      metric: state.user.role,
-      description:
-        "Role-based access control supporting Graduate Students, Faculty Advisers, Program Coordinators, Research Admins, and System Admins.",
-      capabilities: [
-        "Switch active role & inspect permissions",
-        "Provision accounts & manage active status",
-        "Full workspace JSON backup & restore",
-      ],
-      actionLabel: "Open Access Management",
-      onAction: () => onNavigate("Access Management"),
-    },
+    ...(canAccessAdminDashboard(state.user.role)
+      ? [
+          {
+            title: "Administrative Dashboard & Evaluation",
+            icon: "report" as IconName,
+            color: "emerald",
+            metric: `${state.managed_users.filter((u) => u.role === "Graduate Student").length} students`,
+            description:
+              "Consolidated program-level progress monitoring, completion statistics, publication tracking, and ISO/TAM pilot evaluation metrics.",
+            capabilities: [
+              "Monitor cohort progress & publication status",
+              "Export program-level reports & CSVs",
+              "Collect & analyze pilot evaluation scores",
+            ],
+            actionLabel: "Open Admin Dashboard",
+            onAction: () => onNavigate("Admin Dashboard"),
+          },
+        ]
+      : []),
+    ...(canManageUsers(state.user.role)
+      ? [
+          {
+            title: "User & Access Management (RBAC)",
+            icon: "sliders" as IconName,
+            color: "violet",
+            metric: state.user.role,
+            description:
+              "Individual login accounts with role-based access for Graduate Students, Faculty Advisers, Program Coordinators, Research Admins, and System Admins.",
+            capabilities: [
+              "Separate login account per system role",
+              "Provision accounts & manage active status",
+              "Full workspace JSON backup & restore",
+            ],
+            actionLabel: "Open Access Management",
+            onAction: () => onNavigate("Access Management"),
+          },
+        ]
+      : []),
   ];
 
   const handleExportBackup = () => {

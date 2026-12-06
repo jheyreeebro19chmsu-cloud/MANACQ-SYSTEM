@@ -47,9 +47,12 @@ from .schemas import (
     ReportOut,
     ResearchTopicOut,
     ResourceOut,
+    SignupRequest,
     UpdateManagedUserRequest,
+    UpdateMilestoneRequest,
     UpdateProgressItemRequest,
     UpdatePublicationRequest,
+    UpdateResourceRequest,
     UpdateTopicRequest,
     UserProfile,
 )
@@ -315,29 +318,87 @@ def health() -> dict[str, str]:
 @app.post("/api/auth/login", response_model=LoginResponse)
 def login(body: LoginRequest) -> LoginResponse:
     email = body.email.strip().lower()
-    if not email or not body.password.strip():
+    if not email or not body.password:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email and password are required")
 
-    full_name, initials = _derive_name_and_initials(email)
     if supabase_repo.is_supabase_configured():
-        row = supabase_repo.seed_or_get_user(email, full_name, initials)
+        row = supabase_repo.authenticate_user(email, body.password)
+        if not row:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid institutional email or password.",
+            )
         user_id = int(row["id"])
     else:
         with get_connection() as conn:
-            user_id = seed_default_user(conn, email, full_name, initials)
-            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-            stored_hash = row["password_hash"] or ""
-            if not stored_hash:
-                conn.execute(
-                    "UPDATE users SET password_hash = ? WHERE id = ?",
-                    (hash_password(body.password), user_id),
-                )
-            elif not verify_password(body.password, stored_hash):
+            row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not row or not verify_password(body.password, row["password_hash"] or ""):
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Invalid email or password",
+                    detail="Invalid institutional email or password.",
                 )
+            user_id = int(row["id"])
             log_audit_event(conn, user_id, "Security", f"User signed in ({email})")
+            conn.commit()
+
+    token = create_token(user_id, email)
+    return LoginResponse(
+        token=token,
+        user=UserProfile(
+            id=row["id"],
+            email=row["email"],
+            full_name=row["full_name"],
+            initials=row["initials"],
+            role=row["role"],
+            program=row["program"],
+        ),
+    )
+
+
+@app.post("/api/auth/signup", response_model=LoginResponse, status_code=status.HTTP_201_CREATED)
+def signup(body: SignupRequest) -> LoginResponse:
+    email = body.email.strip().lower()
+    full_name = body.full_name.strip()
+    if not email or "@" not in email or not full_name:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Valid institutional email and full name are required.")
+
+    allowed_signup_roles = {
+        "Graduate Student",
+        "Faculty Adviser",
+        "Graduate Program Coordinator",
+        "Research Administrator",
+    }
+    role = body.role.strip() if body.role.strip() in allowed_signup_roles else "Graduate Student"
+    program = body.program.strip() or "Master of Science in Education · Thesis Track"
+    initials = _initials_from_name(full_name)
+
+    if supabase_repo.is_supabase_configured():
+        row = supabase_repo.create_user_account(email, full_name, initials, body.password, role, program)
+        if not row:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this institutional email already exists.",
+            )
+        user_id = int(row["id"])
+    else:
+        with get_connection() as conn:
+            existing = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+            if existing:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="An account with this institutional email already exists.",
+                )
+            user_id = seed_default_user(
+                conn,
+                email,
+                full_name,
+                initials,
+                role=role,
+                program=program,
+                default_password=body.password,
+            )
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            log_audit_event(conn, user_id, "Security", f"New account registered ({email} · {role})")
             conn.commit()
 
     token = create_token(user_id, email)
@@ -657,6 +718,40 @@ def create_milestone(body: CreateMilestoneRequest, user_id: int = Depends(get_cu
     return build_dashboard_state(user_id)
 
 
+@app.patch("/api/milestones/{milestone_id}", response_model=DashboardState)
+def update_milestone(
+    milestone_id: int,
+    body: UpdateMilestoneRequest,
+    user_id: int = Depends(get_current_user_id),
+) -> DashboardState:
+    updates: list[str] = []
+    values: list[object] = []
+    if body.date is not None:
+        updates.append("date = ?")
+        values.append(body.date.strip().zfill(2)[:2])
+    if body.month is not None:
+        updates.append("month = ?")
+        values.append(body.month.strip().upper()[:3])
+    if body.title is not None:
+        updates.append("title = ?")
+        values.append(body.title.strip())
+    if body.meta is not None:
+        updates.append("meta = ?")
+        values.append(body.meta.strip())
+    if body.status is not None:
+        updates.append("status = ?")
+        values.append(body.status.strip())
+    if updates:
+        values.extend([milestone_id, user_id])
+        with get_connection() as conn:
+            cur = conn.execute(f"UPDATE milestones SET {', '.join(updates)} WHERE id = ? AND user_id = ?", values)
+            if cur.rowcount == 0:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found")
+            log_audit_event(conn, user_id, "Milestones", f"Updated milestone #{milestone_id}")
+            conn.commit()
+    return build_dashboard_state(user_id)
+
+
 @app.post("/api/milestones/{milestone_id}/toggle", response_model=DashboardState)
 def toggle_milestone(milestone_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
     if supabase_repo.is_supabase_configured():
@@ -757,16 +852,13 @@ def delete_feedback(feedback_id: int, user_id: int = Depends(get_current_user_id
 @app.patch("/api/profile", response_model=DashboardState)
 def update_profile(body: ProfileUpdateRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.update_profile(user_id, body)
+        return supabase_repo.update_profile(user_id, ProfileUpdateRequest(full_name=body.full_name, program=body.program))
     updates: list[str] = []
     values: list[object] = []
     if body.full_name is not None and body.full_name.strip():
         clean = body.full_name.strip()
         updates.extend(["full_name = ?", "initials = ?"])
         values.extend([clean, _initials_from_name(clean)])
-    if body.role is not None and body.role.strip():
-        updates.append("role = ?")
-        values.append(body.role.strip())
     if body.program is not None and body.program.strip():
         updates.append("program = ?")
         values.append(body.program.strip())
@@ -774,6 +866,7 @@ def update_profile(body: ProfileUpdateRequest, user_id: int = Depends(get_curren
         values.append(user_id)
         with get_connection() as conn:
             conn.execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", values)
+            log_audit_event(conn, user_id, "Profile", "Updated researcher profile details")
             conn.commit()
     return build_dashboard_state(user_id)
 
@@ -950,6 +1043,31 @@ def create_resource(body: CreateResourceRequest, user_id: int = Depends(get_curr
         )
         log_audit_event(conn, user_id, "Resource Repository", f"Published resource '{body.title.strip()}'")
         conn.commit()
+    return build_dashboard_state(user_id)
+
+
+@app.patch("/api/resources/{resource_id}", response_model=DashboardState)
+def update_resource(
+    resource_id: int,
+    body: UpdateResourceRequest,
+    user_id: int = Depends(get_current_user_id),
+) -> DashboardState:
+    updates: list[str] = []
+    values: list[object] = []
+    for field in ("title", "category", "file_type", "description", "version", "content_preview"):
+        val = getattr(body, field)
+        if val is not None:
+            updates.append(f"{field} = ?")
+            values.append(val.strip())
+    if updates:
+        updates.append("updated_at = datetime('now')")
+        values.extend([resource_id, user_id])
+        with get_connection() as conn:
+            cur = conn.execute(f"UPDATE resources SET {', '.join(updates)} WHERE id = ? AND user_id = ?", values)
+            if cur.rowcount == 0:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+            log_audit_event(conn, user_id, "Resource Repository", f"Updated resource #{resource_id}")
+            conn.commit()
     return build_dashboard_state(user_id)
 
 

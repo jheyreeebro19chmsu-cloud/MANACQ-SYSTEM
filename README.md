@@ -4,6 +4,22 @@ A full-featured, privacy-conscious web application supporting graduate researche
 
 ---
 
+## Individual Role Login Credentials
+
+Each system role has its own individual login account (no role merging inside sessions):
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Graduate Student** | `jhey.ebro@chmsu.edu.ph` | `Chmsu@2026` |
+| **Faculty Adviser** | `roberto.reyes@chmsu.edu.ph` | `Adviser@2026` |
+| **Graduate Program Coordinator** | `andrea.lim@chmsu.edu.ph` | `Coord@2026` |
+| **Research Administrator** | `elena.soriano@chmsu.edu.ph` | `Research@2026` |
+| **System Administrator** | `admin@chmsu.edu.ph` | `Admin@2026` |
+
+New users can also register via the **Sign up** tab on the login page (`POST /api/auth/signup`). Incorrect passwords or unregistered emails are rejected.
+
+---
+
 ## Core System Functions
 
 1. **Research Topic Registry & Ethics Tracking (`My Research`)**
@@ -134,7 +150,8 @@ npm run dev
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Health check and active database mode (`supabase` or `sqlite`) |
-| `POST` | `/api/auth/login` | Authenticate user and return bearer token + profile |
+| `POST` | `/api/auth/login` | Verify credentials and return bearer token + profile |
+| `POST` | `/api/auth/signup` | Register a new institutional account and return bearer token |
 | `GET` | `/api/dashboard` | Fetch full researcher workspace state |
 | `POST` | `/api/progress` | Record quick incremental research progress |
 | `POST` / `PATCH` / `DELETE` | `/api/progress-items` (`/{id}`) | Create, update, or delete chapter/progress stages |

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { CreateResourcePayload, ResourceItem } from "../api/grpmis";
+import type { CreateResourcePayload, ResourceItem, UpdateResourcePayload } from "../api/grpmis";
 import { RESOURCE_CATEGORIES } from "../store/localStore";
 import { Icon, Modal } from "./Icons";
 
@@ -7,6 +7,7 @@ interface ResourcesViewProps {
   resources: ResourceItem[];
   canManage: boolean;
   onCreateResource: (payload: CreateResourcePayload) => Promise<void>;
+  onUpdateResource: (id: number, payload: UpdateResourcePayload) => Promise<void>;
   onDeleteResource: (id: number) => Promise<void>;
 }
 
@@ -35,12 +36,14 @@ export default function ResourcesView({
   resources,
   canManage,
   onCreateResource,
+  onUpdateResource,
   onDeleteResource,
 }: ResourcesViewProps) {
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [previewItem, setPreviewItem] = useState<ResourceItem | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState(RESOURCE_CATEGORIES[0]);
@@ -60,21 +63,45 @@ export default function ResourcesView({
     return matchesCategory && matchesQuery;
   });
 
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle("");
+    setCategory(RESOURCE_CATEGORIES[0]);
+    setFileType("PDF / DOCX");
+    setVersion("v2026.1");
+    setDescription("");
+    setContentPreview("");
+    setShowForm(false);
+  };
+
+  const openEdit = (res: ResourceItem) => {
+    setEditingId(res.id);
+    setTitle(res.title);
+    setCategory(res.category);
+    setFileType(res.file_type);
+    setVersion(res.version);
+    setDescription(res.description);
+    setContentPreview(res.content_preview);
+    setShowForm(true);
+  };
+
   const submitForm = async (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim()) return;
-    await onCreateResource({
+    const payload: CreateResourcePayload = {
       title: title.trim(),
       category,
       file_type: fileType.trim() || "PDF Guide",
       description: description.trim() || "Institutional research resource.",
       version: version.trim() || "v2026.1",
       content_preview: contentPreview.trim() || `# ${title.trim()}\n${description.trim()}`,
-    });
-    setTitle("");
-    setDescription("");
-    setContentPreview("");
-    setShowForm(false);
+    };
+    if (editingId !== null) {
+      await onUpdateResource(editingId, payload);
+    } else {
+      await onCreateResource(payload);
+    }
+    resetForm();
   };
 
   return (
@@ -95,7 +122,10 @@ export default function ResourcesView({
         </div>
         <button
           type="button"
-          onClick={() => setShowForm((v) => !v)}
+          onClick={() => {
+            if (showForm) resetForm();
+            else setShowForm(true);
+          }}
           className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-900"
         >
           <Icon name={showForm ? "close" : "plus"} className="size-4 text-amber-300" />
@@ -128,7 +158,7 @@ export default function ResourcesView({
           className="rounded-2xl border border-blue-200 bg-white p-6 shadow-md"
         >
           <div className="font-display text-lg font-extrabold text-slate-950">
-            Add Research Resource to Repository
+            {editingId !== null ? "Edit Research Resource" : "Add Research Resource to Repository"}
           </div>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="block md:col-span-2">
@@ -198,7 +228,7 @@ export default function ResourcesView({
           <div className="mt-4 flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={resetForm}
               className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
             >
               Cancel
@@ -207,7 +237,7 @@ export default function ResourcesView({
               type="submit"
               className="cursor-pointer rounded-xl bg-blue-950 px-5 py-2 text-xs font-bold text-white hover:bg-blue-900"
             >
-              Save to repository
+              {editingId !== null ? "Save changes" : "Save to repository"}
             </button>
           </div>
         </form>
@@ -233,6 +263,14 @@ export default function ResourcesView({
                   <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
                     {res.file_type}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(res)}
+                    title="Edit resource"
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-blue-700"
+                  >
+                    <Icon name="edit" className="size-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => onDeleteResource(res.id)}
