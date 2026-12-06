@@ -1,41 +1,38 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react"
 import {
   SYSTEM_ROLES,
   type CreateManagedUserPayload,
   type ManagedUser,
   type SystemRole,
   type UpdateManagedUserPayload,
-} from "../api/grpmis";
-import { getRolePermissions } from "../store/localStore";
-import { Icon } from "./Icons";
+} from "../api/grpmis"
+import { getRolePermissions } from "../store/localStore"
+import { Icon } from "./Icons"
 
 interface AccessManagementViewProps {
-  currentRole: string;
-  users: ManagedUser[];
-  onCreateUser: (payload: CreateManagedUserPayload) => Promise<void>;
-  onUpdateUser: (id: number, payload: UpdateManagedUserPayload) => Promise<void>;
-  onDeleteUser: (id: number) => Promise<void>;
+  currentRole: string
+  users: ManagedUser[]
+  onCreateUser: (payload: CreateManagedUserPayload) => Promise<void>
+  onUpdateUser: (id: number, payload: UpdateManagedUserPayload) => Promise<void>
+  onDeleteUser: (id: number) => Promise<void>
 }
 
-const PERMISSION_MATRIX: { module: string; roles: Record<SystemRole, string> }[] = [
+const PERMISSION_MATRIX: {
+  module: string
+  roles: Record<SystemRole, string>
+}[] = [
   {
     module: "Student Dashboard",
     roles: {
       "Graduate Student": "Full",
-      "Faculty Adviser": "View Advisees",
-      "Graduate Program Coordinator": "View Cohort",
-      "Research Administrator": "View All",
-      "System Administrator": "Full",
+      "Faculty Adviser": "View & Monitor",
     },
   },
   {
     module: "Research Progress Tracker",
     roles: {
       "Graduate Student": "Edit Own",
-      "Faculty Adviser": "Review & Comment",
-      "Graduate Program Coordinator": "Monitor",
-      "Research Administrator": "Monitor",
-      "System Administrator": "Full",
+      "Faculty Adviser": "Review & Monitor",
     },
   },
   {
@@ -43,9 +40,6 @@ const PERMISSION_MATRIX: { module: string; roles: Record<SystemRole, string> }[]
     roles: {
       "Graduate Student": "Manage Own",
       "Faculty Adviser": "Co-Author / Review",
-      "Graduate Program Coordinator": "Monitor",
-      "Research Administrator": "Monitor",
-      "System Administrator": "Full",
     },
   },
   {
@@ -53,42 +47,30 @@ const PERMISSION_MATRIX: { module: string; roles: Record<SystemRole, string> }[]
     roles: {
       "Graduate Student": "Consult & Reply",
       "Faculty Adviser": "Log & Feedback",
-      "Graduate Program Coordinator": "Assign Advisers",
-      "Research Administrator": "Audit",
-      "System Administrator": "Full",
     },
   },
   {
     module: "Research Resource Repository",
     roles: {
       "Graduate Student": "View & Download",
-      "Faculty Adviser": "Upload & Download",
-      "Graduate Program Coordinator": "Manage",
-      "Research Administrator": "Manage Policies",
-      "System Administrator": "Full",
+      "Faculty Adviser": "Upload & Manage",
     },
   },
   {
-    module: "Administrative Dashboard",
+    module: "Faculty Monitoring Dashboard",
     roles: {
       "Graduate Student": "Restricted",
-      "Faculty Adviser": "Advisee View",
-      "Graduate Program Coordinator": "Program View",
-      "Research Administrator": "Institutional View",
-      "System Administrator": "Full",
+      "Faculty Adviser": "Full Cohort View",
     },
   },
   {
     module: "User & Access Management",
     roles: {
       "Graduate Student": "Self Profile",
-      "Faculty Adviser": "Self Profile",
-      "Graduate Program Coordinator": "Program Users",
-      "Research Administrator": "View & Audit",
-      "System Administrator": "Full RBAC",
+      "Faculty Adviser": "Manage Accounts",
     },
   },
-];
+]
 
 export default function AccessManagementView({
   currentRole,
@@ -97,30 +79,32 @@ export default function AccessManagementView({
   onUpdateUser,
   onDeleteUser,
 }: AccessManagementViewProps) {
-  const [roleFilter, setRoleFilter] = useState("All");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<SystemRole>("Graduate Student");
-  const [program, setProgram] = useState("Master of Science in Education");
+  const [roleFilter, setRoleFilter] = useState("All")
+  const [fullName, setFullName] = useState("")
+  const [email, setEmail] = useState("")
+  const [role, setRole] = useState<SystemRole>("Graduate Student")
+  const [program, setProgram] = useState("Master of Science in Education")
 
   const filteredUsers =
-    roleFilter === "All" ? users : users.filter((u) => u.role === roleFilter);
+    roleFilter === "All" ? users : users.filter((u) => u.role === roleFilter)
 
   const handleAddUser = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!fullName.trim() || !email.trim()) return;
+    event.preventDefault()
+    if (!fullName.trim() || !email.trim()) return
     await onCreateUser({
       full_name: fullName.trim(),
       email: email.trim().toLowerCase(),
       role,
       program: program.trim() || "Graduate School",
       research_progress: role === "Graduate Student" ? 20 : 100,
-      research_stage: role === "Graduate Student" ? "Proposal" : "Research Completion",
-      publication_status: role === "Graduate Student" ? "Drafting" : "Published",
-    });
-    setFullName("");
-    setEmail("");
-  };
+      research_stage:
+        role === "Graduate Student" ? "Proposal" : "Research Completion",
+      publication_status:
+        role === "Graduate Student" ? "Drafting" : "Published",
+    })
+    setFullName("")
+    setEmail("")
+  }
 
   return (
     <div className="space-y-6">
@@ -135,7 +119,8 @@ export default function AccessManagementView({
               Signed-In Account Role: {currentRole}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Each role uses an individual login account. Sign out and sign in with another account to access a different role.
+              Each role uses an individual login account. Sign out and sign in
+              with another account to access a different role.
             </p>
           </div>
           <span className="inline-flex w-fit items-center rounded-full bg-blue-950 px-4 py-2 text-xs font-bold text-amber-300">
@@ -144,16 +129,21 @@ export default function AccessManagementView({
         </div>
 
         <div className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
-          {getRolePermissions((SYSTEM_ROLES.includes(currentRole as SystemRole) ? currentRole : "Graduate Student") as SystemRole).map(
-            (perm) => (
-              <div key={perm} className="flex items-start gap-2 text-xs text-slate-700">
-                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                  <Icon name="check" className="size-3" />
-                </span>
-                <span>{perm}</span>
-              </div>
-            ),
-          )}
+          {getRolePermissions(
+            (SYSTEM_ROLES.includes(currentRole as SystemRole)
+              ? currentRole
+              : "Graduate Student") as SystemRole,
+          ).map((perm) => (
+            <div
+              key={perm}
+              className="flex items-start gap-2 text-xs text-slate-700"
+            >
+              <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <Icon name="check" className="size-3" />
+              </span>
+              <span>{perm}</span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -193,13 +183,19 @@ export default function AccessManagementView({
                 {filteredUsers.map((u) => (
                   <tr key={u.id}>
                     <td className="py-3 pr-4">
-                      <div className="font-bold text-slate-900">{u.full_name}</div>
-                      <div className="text-[11px] text-slate-400">{u.email}</div>
+                      <div className="font-bold text-slate-900">
+                        {u.full_name}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {u.email}
+                      </div>
                     </td>
                     <td className="py-3 pr-4">
                       <select
                         value={u.role}
-                        onChange={(e) => onUpdateUser(u.id, { role: e.target.value })}
+                        onChange={(e) =>
+                          onUpdateUser(u.id, { role: e.target.value })
+                        }
                         className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
                       >
                         {SYSTEM_ROLES.map((r) => (
@@ -213,7 +209,9 @@ export default function AccessManagementView({
                     <td className="py-3 pr-4">
                       <button
                         type="button"
-                        onClick={() => onUpdateUser(u.id, { active: !u.active })}
+                        onClick={() =>
+                          onUpdateUser(u.id, { active: !u.active })
+                        }
                         className={`cursor-pointer rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
                           u.active
                             ? "bg-emerald-100 text-emerald-800"
@@ -253,7 +251,9 @@ export default function AccessManagementView({
           </p>
           <div className="mt-4 space-y-3.5">
             <label className="block">
-              <span className="mb-1 block text-xs font-bold text-slate-700">Full name *</span>
+              <span className="mb-1 block text-xs font-bold text-slate-700">
+                Full name *
+              </span>
               <input
                 required
                 value={fullName}
@@ -263,7 +263,9 @@ export default function AccessManagementView({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-bold text-slate-700">Institutional email *</span>
+              <span className="mb-1 block text-xs font-bold text-slate-700">
+                Institutional email *
+              </span>
               <input
                 required
                 type="email"
@@ -274,7 +276,9 @@ export default function AccessManagementView({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-bold text-slate-700">System role</span>
+              <span className="mb-1 block text-xs font-bold text-slate-700">
+                System role
+              </span>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as SystemRole)}
@@ -288,7 +292,9 @@ export default function AccessManagementView({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-bold text-slate-700">Program / Office</span>
+              <span className="mb-1 block text-xs font-bold text-slate-700">
+                Program / Office
+              </span>
               <input
                 value={program}
                 onChange={(e) => setProgram(e.target.value)}
@@ -326,7 +332,9 @@ export default function AccessManagementView({
             <tbody className="divide-y divide-slate-100">
               {PERMISSION_MATRIX.map((row) => (
                 <tr key={row.module}>
-                  <td className="py-3 pr-4 font-bold text-slate-800">{row.module}</td>
+                  <td className="py-3 pr-4 font-bold text-slate-800">
+                    {row.module}
+                  </td>
                   {SYSTEM_ROLES.map((r) => (
                     <td key={r} className="py-3 pr-3">
                       <span
@@ -347,5 +355,5 @@ export default function AccessManagementView({
         </div>
       </div>
     </div>
-  );
+  )
 }

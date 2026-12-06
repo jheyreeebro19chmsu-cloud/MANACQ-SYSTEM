@@ -1,27 +1,40 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react"
 import type {
   CreateTopicPayload,
   ProgressItem,
   ResearchTopic,
   UpdateTopicPayload,
-} from "../api/grpmis";
-import { RESEARCH_LIFECYCLE_PHASES } from "../store/localStore";
-import { Icon } from "./Icons";
+} from "../api/grpmis"
+import { RESEARCH_LIFECYCLE_PHASES } from "../store/localStore"
+import { Icon } from "./Icons"
 
-const PHASES = RESEARCH_LIFECYCLE_PHASES;
+const PHASES = RESEARCH_LIFECYCLE_PHASES
 
-const CATEGORIES = ["Thesis", "Dissertation", "Action Research", "Capstone", "Institutional Study"];
+const CATEGORIES = [
+  "Thesis",
+  "Dissertation",
+  "Action Research",
+  "Capstone",
+  "Institutional Study",
+]
 
 interface ResearchViewProps {
-  topics: ResearchTopic[];
-  progressItems: ProgressItem[];
-  overallProgress: number;
-  onCreateTopic: (payload: CreateTopicPayload) => Promise<void>;
-  onUpdateTopic: (id: number, payload: UpdateTopicPayload) => Promise<void>;
-  onDeleteTopic: (id: number) => Promise<void>;
-  onCreateStage: (payload: { label: string; value: number; tone: string }) => Promise<void>;
-  onUpdateStage: (id: number, payload: { label?: string; value?: number; tone?: string }) => Promise<void>;
-  onDeleteStage: (id: number) => Promise<void>;
+  topics: ResearchTopic[]
+  progressItems: ProgressItem[]
+  overallProgress: number
+  onCreateTopic: (payload: CreateTopicPayload) => Promise<void>
+  onUpdateTopic: (id: number, payload: UpdateTopicPayload) => Promise<void>
+  onDeleteTopic: (id: number) => Promise<void>
+  onCreateStage: (payload: {
+    label: string
+    value: number
+    tone: string
+  }) => Promise<void>
+  onUpdateStage: (
+    id: number,
+    payload: { label?: string; value?: number; tone?: string },
+  ) => Promise<void>
+  onDeleteStage: (id: number) => Promise<void>
 }
 
 export default function ResearchView({
@@ -35,53 +48,55 @@ export default function ResearchView({
   onUpdateStage,
   onDeleteStage,
 }: ResearchViewProps) {
-  const [phaseFilter, setPhaseFilter] = useState("All");
-  const [showTopicForm, setShowTopicForm] = useState(false);
-  const [editingTopicId, setEditingTopicId] = useState<number | null>(null);
+  const [phaseFilter, setPhaseFilter] = useState("All")
+  const [showTopicForm, setShowTopicForm] = useState(false)
+  const [editingTopicId, setEditingTopicId] = useState<number | null>(null)
 
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("Thesis");
-  const [adviser, setAdviser] = useState("Dr. Roberto Reyes");
-  const [ethicsCode, setEthicsCode] = useState("CHMSU-REC-2026-");
-  const [phase, setPhase] = useState("Proposal");
-  const [progress, setProgress] = useState(20);
-  const [abstractText, setAbstractText] = useState("");
+  const [title, setTitle] = useState("")
+  const [category, setCategory] = useState("Thesis")
+  const [adviser, setAdviser] = useState("Dr. Roberto Reyes")
+  const [ethicsCode, setEthicsCode] = useState("CHMSU-REC-2026-")
+  const [phase, setPhase] = useState("Proposal")
+  const [progress, setProgress] = useState(20)
+  const [abstractText, setAbstractText] = useState("")
 
-  const [stageLabel, setStageLabel] = useState("");
-  const [stageValue, setStageValue] = useState(0);
-  const [stageTone, setStageTone] = useState("blue");
-  const [stageDrafts, setStageDrafts] = useState<Record<number, number>>({});
+  const [stageLabel, setStageLabel] = useState("")
+  const [stageValue, setStageValue] = useState(0)
+  const [stageTone, setStageTone] = useState("blue")
+  const [stageDrafts, setStageDrafts] = useState<Record<number, number>>({})
 
   const filteredTopics =
-    phaseFilter === "All" ? topics : topics.filter((t) => t.phase === phaseFilter);
+    phaseFilter === "All"
+      ? topics
+      : topics.filter((t) => t.phase === phaseFilter)
 
   const resetTopicForm = () => {
-    setTitle("");
-    setCategory("Thesis");
-    setAdviser("Dr. Roberto Reyes");
-    setEthicsCode("CHMSU-REC-2026-");
-    setPhase("Proposal");
-    setProgress(20);
-    setAbstractText("");
-    setEditingTopicId(null);
-    setShowTopicForm(false);
-  };
+    setTitle("")
+    setCategory("Thesis")
+    setAdviser("Dr. Roberto Reyes")
+    setEthicsCode("CHMSU-REC-2026-")
+    setPhase("Proposal")
+    setProgress(20)
+    setAbstractText("")
+    setEditingTopicId(null)
+    setShowTopicForm(false)
+  }
 
   const openEditTopic = (topic: ResearchTopic) => {
-    setEditingTopicId(topic.id);
-    setTitle(topic.title);
-    setCategory(topic.category);
-    setAdviser(topic.adviser);
-    setEthicsCode(topic.ethics_code);
-    setPhase(topic.phase);
-    setProgress(topic.progress);
-    setAbstractText(topic.abstract);
-    setShowTopicForm(true);
-  };
+    setEditingTopicId(topic.id)
+    setTitle(topic.title)
+    setCategory(topic.category)
+    setAdviser(topic.adviser)
+    setEthicsCode(topic.ethics_code)
+    setPhase(topic.phase)
+    setProgress(topic.progress)
+    setAbstractText(topic.abstract)
+    setShowTopicForm(true)
+  }
 
   const submitTopic = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!title.trim()) return;
+    event.preventDefault()
+    if (!title.trim()) return
     const payload: CreateTopicPayload = {
       title: title.trim(),
       category,
@@ -90,22 +105,26 @@ export default function ResearchView({
       abstract: abstractText.trim(),
       phase,
       progress,
-    };
-    if (editingTopicId !== null) {
-      await onUpdateTopic(editingTopicId, payload);
-    } else {
-      await onCreateTopic(payload);
     }
-    resetTopicForm();
-  };
+    if (editingTopicId !== null) {
+      await onUpdateTopic(editingTopicId, payload)
+    } else {
+      await onCreateTopic(payload)
+    }
+    resetTopicForm()
+  }
 
   const submitStage = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!stageLabel.trim()) return;
-    await onCreateStage({ label: stageLabel.trim(), value: stageValue, tone: stageTone });
-    setStageLabel("");
-    setStageValue(0);
-  };
+    event.preventDefault()
+    if (!stageLabel.trim()) return
+    await onCreateStage({
+      label: stageLabel.trim(),
+      value: stageValue,
+      tone: stageTone,
+    })
+    setStageLabel("")
+    setStageValue(0)
+  }
 
   return (
     <div className="space-y-6">
@@ -130,12 +149,15 @@ export default function ResearchView({
         <button
           type="button"
           onClick={() => {
-            if (showTopicForm) resetTopicForm();
-            else setShowTopicForm(true);
+            if (showTopicForm) resetTopicForm()
+            else setShowTopicForm(true)
           }}
           className="flex cursor-pointer items-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-950/15 hover:bg-blue-900"
         >
-          <Icon name={showTopicForm ? "close" : "plus"} className="size-4 text-amber-300" />
+          <Icon
+            name={showTopicForm ? "close" : "plus"}
+            className="size-4 text-amber-300"
+          />
           {showTopicForm ? "Cancel" : "Add research topic"}
         </button>
       </div>
@@ -147,15 +169,20 @@ export default function ResearchView({
           className="rounded-2xl border border-blue-200 bg-white p-6 shadow-md"
         >
           <div className="font-display text-lg font-extrabold text-slate-950">
-            {editingTopicId !== null ? "Edit Research Topic" : "Register New Research Topic"}
+            {editingTopicId !== null
+              ? "Edit Research Topic"
+              : "Register New Research Topic"}
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Enter your approved or proposed study details, ethics clearance code, and current phase.
+            Enter your approved or proposed study details, ethics clearance
+            code, and current phase.
           </p>
 
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Research title *</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Research title *
+              </span>
               <input
                 required
                 value={title}
@@ -165,7 +192,9 @@ export default function ResearchView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Category</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Category
+              </span>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -179,7 +208,9 @@ export default function ResearchView({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Research adviser</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Research adviser
+              </span>
               <input
                 value={adviser}
                 onChange={(e) => setAdviser(e.target.value)}
@@ -188,7 +219,9 @@ export default function ResearchView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Ethics clearance code</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Ethics clearance code
+              </span>
               <input
                 value={ethicsCode}
                 onChange={(e) => setEthicsCode(e.target.value)}
@@ -197,7 +230,9 @@ export default function ResearchView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Current phase</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Current phase
+              </span>
               <select
                 value={phase}
                 onChange={(e) => setPhase(e.target.value)}
@@ -225,7 +260,9 @@ export default function ResearchView({
               />
             </label>
             <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Abstract / study summary</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Abstract / study summary
+              </span>
               <textarea
                 rows={3}
                 value={abstractText}
@@ -266,7 +303,8 @@ export default function ResearchView({
 
           {filteredTopics.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-              No research topics match the selected phase. Click &ldquo;Add research topic&rdquo; to create one.
+              No research topics match the selected phase. Click &ldquo;Add
+              research topic&rdquo; to create one.
             </div>
           ) : (
             filteredTopics.map((topic) => (
@@ -310,14 +348,19 @@ export default function ResearchView({
                   {topic.title}
                 </h3>
                 {topic.abstract && (
-                  <p className="mt-2 text-xs leading-6 text-slate-500">{topic.abstract}</p>
+                  <p className="mt-2 text-xs leading-6 text-slate-500">
+                    {topic.abstract}
+                  </p>
                 )}
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                   <span>
-                    Adviser: <strong className="text-slate-700">{topic.adviser}</strong>
+                    Adviser:{" "}
+                    <strong className="text-slate-700">{topic.adviser}</strong>
                   </span>
-                  <span className="font-bold text-blue-900">{topic.progress}% complete</span>
+                  <span className="font-bold text-blue-900">
+                    {topic.progress}% complete
+                  </span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
                   <div
@@ -331,7 +374,9 @@ export default function ResearchView({
                   <button
                     type="button"
                     onClick={() =>
-                      onUpdateTopic(topic.id, { progress: Math.min(100, topic.progress + 10) })
+                      onUpdateTopic(topic.id, {
+                        progress: Math.min(100, topic.progress + 10),
+                      })
                     }
                     className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-blue-300 hover:bg-blue-50"
                   >
@@ -341,12 +386,16 @@ export default function ResearchView({
                     <button
                       type="button"
                       onClick={() => {
-                        const idx = PHASES.indexOf(topic.phase);
-                        const nextPhase = PHASES[Math.min(PHASES.length - 1, idx + 1)];
+                        const idx = PHASES.indexOf(topic.phase)
+                        const nextPhase =
+                          PHASES[Math.min(PHASES.length - 1, idx + 1)]
                         onUpdateTopic(topic.id, {
                           phase: nextPhase,
-                          progress: nextPhase === "Research Completion" ? 100 : Math.min(100, topic.progress + 15),
-                        });
+                          progress:
+                            nextPhase === "Research Completion"
+                              ? 100
+                              : Math.min(100, topic.progress + 15),
+                        })
                       }}
                       className="cursor-pointer rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
                     >
@@ -356,8 +405,8 @@ export default function ResearchView({
                 </div>
                 <div className="mt-4 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
                   {PHASES.map((step, sIdx) => {
-                    const currentIdx = PHASES.indexOf(topic.phase);
-                    const reached = currentIdx >= sIdx;
+                    const currentIdx = PHASES.indexOf(topic.phase)
+                    const reached = currentIdx >= sIdx
                     return (
                       <button
                         key={step}
@@ -365,7 +414,10 @@ export default function ResearchView({
                         onClick={() =>
                           onUpdateTopic(topic.id, {
                             phase: step,
-                            progress: step === "Research Completion" ? 100 : topic.progress,
+                            progress:
+                              step === "Research Completion"
+                                ? 100
+                                : topic.progress,
                           })
                         }
                         title={`Set phase to ${step}`}
@@ -379,7 +431,7 @@ export default function ResearchView({
                       >
                         {step}
                       </button>
-                    );
+                    )
                   })}
                 </div>
               </div>
@@ -396,7 +448,8 @@ export default function ResearchView({
                   Chapter & Stage Tracker
                 </div>
                 <div className="mt-1 text-xs text-slate-400">
-                  Adjust stage progress to recalculate your overall research completion.
+                  Adjust stage progress to recalculate your overall research
+                  completion.
                 </div>
               </div>
               <div className="font-display text-2xl font-extrabold text-blue-950">
@@ -406,24 +459,31 @@ export default function ResearchView({
 
             <div className="mt-5 space-y-4">
               {progressItems.map((item) => {
-                const displayVal = stageDrafts[item.id] ?? item.value;
+                const displayVal = stageDrafts[item.id] ?? item.value
                 const commitSlider = () => {
-                  const next = stageDrafts[item.id];
+                  const next = stageDrafts[item.id]
                   if (next !== undefined && next !== item.value) {
-                    onUpdateStage(item.id, { value: next });
+                    onUpdateStage(item.id, { value: next })
                   }
                   setStageDrafts((prev) => {
-                    const copy = { ...prev };
-                    delete copy[item.id];
-                    return copy;
-                  });
-                };
+                    const copy = { ...prev }
+                    delete copy[item.id]
+                    return copy
+                  })
+                }
                 return (
-                  <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-slate-800">{item.label}</span>
+                      <span className="text-sm font-bold text-slate-800">
+                        {item.label}
+                      </span>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-extrabold text-blue-900">{displayVal}%</span>
+                        <span className="text-xs font-extrabold text-blue-900">
+                          {displayVal}%
+                        </span>
                         <button
                           type="button"
                           onClick={() => onDeleteStage(item.id)}
@@ -440,7 +500,10 @@ export default function ResearchView({
                       max={100}
                       value={displayVal}
                       onChange={(e) =>
-                        setStageDrafts((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))
+                        setStageDrafts((prev) => ({
+                          ...prev,
+                          [item.id]: Number(e.target.value),
+                        }))
                       }
                       onMouseUp={commitSlider}
                       onTouchEnd={commitSlider}
@@ -454,7 +517,9 @@ export default function ResearchView({
                         <button
                           type="button"
                           onClick={() =>
-                            onUpdateStage(item.id, { value: Math.max(0, item.value - 10) })
+                            onUpdateStage(item.id, {
+                              value: Math.max(0, item.value - 10),
+                            })
                           }
                           className="cursor-pointer font-bold text-slate-500 hover:text-slate-800 hover:underline"
                         >
@@ -463,7 +528,9 @@ export default function ResearchView({
                         <button
                           type="button"
                           onClick={() =>
-                            onUpdateStage(item.id, { value: Math.min(100, item.value + 10) })
+                            onUpdateStage(item.id, {
+                              value: Math.min(100, item.value + 10),
+                            })
                           }
                           className="cursor-pointer font-bold text-blue-700 hover:underline"
                         >
@@ -472,11 +539,14 @@ export default function ResearchView({
                       </div>
                     </div>
                   </div>
-                );
+                )
               })}
             </div>
 
-            <form onSubmit={submitStage} className="mt-5 border-t border-slate-100 pt-4">
+            <form
+              onSubmit={submitStage}
+              className="mt-5 border-t border-slate-100 pt-4"
+            >
               <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Add New Chapter / Stage
               </div>
@@ -503,7 +573,11 @@ export default function ResearchView({
                     min={0}
                     max={100}
                     value={stageValue}
-                    onChange={(e) => setStageValue(Math.min(100, Math.max(0, Number(e.target.value))))}
+                    onChange={(e) =>
+                      setStageValue(
+                        Math.min(100, Math.max(0, Number(e.target.value))),
+                      )
+                    }
                     className="w-20 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
                     placeholder="%"
                   />
@@ -520,5 +594,5 @@ export default function ResearchView({
         </div>
       </div>
     </div>
-  );
+  )
 }

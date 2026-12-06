@@ -1,16 +1,36 @@
-import { useState, type FormEvent } from "react";
-import type { CreateMilestonePayload, Milestone, UpdateMilestonePayload } from "../api/grpmis";
-import { Icon } from "./Icons";
+import { useState, type FormEvent } from "react"
+import type {
+  CreateMilestonePayload,
+  Milestone,
+  UpdateMilestonePayload,
+} from "../api/grpmis"
+import { Icon } from "./Icons"
 
-const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-const STATUSES = ["Priority", "Scheduled", "Upcoming", "Optional"];
+const MONTHS = [
+  "JAN",
+  "FEB",
+  "MAR",
+  "APR",
+  "MAY",
+  "JUN",
+  "JUL",
+  "AUG",
+  "SEP",
+  "OCT",
+  "NOV",
+  "DEC",
+]
+const STATUSES = ["Priority", "Scheduled", "Upcoming", "Optional"]
 
 interface MilestonesViewProps {
-  milestones: Milestone[];
-  onCreateMilestone: (payload: CreateMilestonePayload) => Promise<void>;
-  onUpdateMilestone: (id: number, payload: UpdateMilestonePayload) => Promise<void>;
-  onToggleMilestone: (id: number) => Promise<void>;
-  onDeleteMilestone: (id: number) => Promise<void>;
+  milestones: Milestone[]
+  onCreateMilestone: (payload: CreateMilestonePayload) => Promise<void>
+  onUpdateMilestone: (
+    id: number,
+    payload: UpdateMilestonePayload,
+  ) => Promise<void>
+  onToggleMilestone: (id: number) => Promise<void>
+  onDeleteMilestone: (id: number) => Promise<void>
 }
 
 export default function MilestonesView({
@@ -20,81 +40,103 @@ export default function MilestonesView({
   onToggleMilestone,
   onDeleteMilestone,
 }: MilestonesViewProps) {
-  const [filter, setFilter] = useState<"All" | "Active" | "Completed" | "Priority">("All");
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [title, setTitle] = useState("");
-  const [day, setDay] = useState("15");
-  const [month, setMonth] = useState("DEC");
-  const [meta, setMeta] = useState("");
-  const [status, setStatus] = useState("Upcoming");
+  const [filter, setFilter] =
+    useState<"All" | "Active" | "Completed" | "Priority">("All")
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [title, setTitle] = useState("")
+  const [day, setDay] = useState("15")
+  const [month, setMonth] = useState("DEC")
+  const [meta, setMeta] = useState("")
+  const [status, setStatus] = useState("Upcoming")
 
-  const completedCount = milestones.filter((m) => m.completed).length;
-  const activeCount = milestones.length - completedCount;
-  const priorityCount = milestones.filter((m) => !m.completed && m.status === "Priority").length;
+  const completedCount = milestones.filter((m) => m.completed).length
+  const activeCount = milestones.length - completedCount
+  const priorityCount = milestones.filter(
+    (m) => !m.completed && m.status === "Priority",
+  ).length
 
   const filtered = milestones.filter((m) => {
-    if (filter === "Active") return !m.completed;
-    if (filter === "Completed") return m.completed;
-    if (filter === "Priority") return m.status === "Priority";
-    return true;
-  });
+    if (filter === "Active") return !m.completed
+    if (filter === "Completed") return m.completed
+    if (filter === "Priority") return m.status === "Priority"
+    return true
+  })
 
   const resetForm = () => {
-    setEditingId(null);
-    setTitle("");
-    setDay("15");
-    setMonth("DEC");
-    setMeta("");
-    setStatus("Upcoming");
-  };
+    setEditingId(null)
+    setTitle("")
+    setDay("15")
+    setMonth("DEC")
+    setMeta("")
+    setStatus("Upcoming")
+  }
 
   const openEdit = (item: Milestone) => {
-    setEditingId(item.id);
-    setTitle(item.title);
-    setDay(item.date);
-    setMonth(item.month);
-    setMeta(item.meta);
-    setStatus(item.status);
-  };
+    setEditingId(item.id)
+    setTitle(item.title)
+    setDay(item.date)
+    setMonth(item.month)
+    setMeta(item.meta)
+    setStatus(item.status)
+  }
 
   const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!title.trim()) return;
+    event.preventDefault()
+    if (!title.trim()) return
     const payload: CreateMilestonePayload = {
       date: day.trim().padStart(2, "0").slice(0, 2),
       month,
       title: title.trim(),
       meta: meta.trim() || "Scheduled requirement",
       status,
-    };
-    if (editingId !== null) {
-      await onUpdateMilestone(editingId, payload);
-    } else {
-      await onCreateMilestone(payload);
     }
-    resetForm();
-  };
+    if (editingId !== null) {
+      await onUpdateMilestone(editingId, payload)
+    } else {
+      await onCreateMilestone(payload)
+    }
+    resetForm()
+  }
 
   return (
     <div className="space-y-6">
       {/* KPI Summary Strip */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500">Active requirements</div>
-          <div className="mt-2 font-display text-3xl font-extrabold text-slate-950">{activeCount}</div>
-          <div className="mt-1 text-xs font-bold text-amber-700">{priorityCount} high priority</div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500">Completed milestones</div>
-          <div className="mt-2 font-display text-3xl font-extrabold text-emerald-700">{completedCount}</div>
-          <div className="mt-1 text-xs font-bold text-emerald-600">
-            {milestones.length ? Math.round((completedCount / milestones.length) * 100) : 0}% completion rate
+          <div className="text-xs font-semibold text-slate-500">
+            Active requirements
+          </div>
+          <div className="mt-2 font-display text-3xl font-extrabold text-slate-950">
+            {activeCount}
+          </div>
+          <div className="mt-1 text-xs font-bold text-amber-700">
+            {priorityCount} high priority
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500">Total scheduled</div>
-          <div className="mt-2 font-display text-3xl font-extrabold text-blue-950">{milestones.length}</div>
-          <div className="mt-1 text-xs font-semibold text-slate-400">Academic Year 2026–2027</div>
+          <div className="text-xs font-semibold text-slate-500">
+            Completed milestones
+          </div>
+          <div className="mt-2 font-display text-3xl font-extrabold text-emerald-700">
+            {completedCount}
+          </div>
+          <div className="mt-1 text-xs font-bold text-emerald-600">
+            {milestones.length
+              ? Math.round((completedCount / milestones.length) * 100)
+              : 0}
+            % completion rate
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-xs font-semibold text-slate-500">
+            Total scheduled
+          </div>
+          <div className="mt-2 font-display text-3xl font-extrabold text-blue-950">
+            {milestones.length}
+          </div>
+          <div className="mt-1 text-xs font-semibold text-slate-400">
+            Academic Year 2026–2027
+          </div>
         </div>
       </div>
 
@@ -106,20 +148,22 @@ export default function MilestonesView({
               Milestone Schedule
             </h2>
             <div className="flex flex-wrap gap-1.5">
-              {(["All", "Active", "Completed", "Priority"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setFilter(tab)}
-                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    filter === tab
-                      ? "bg-blue-950 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
+              {(["All", "Active", "Completed", "Priority"] as const).map(
+                (tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setFilter(tab)}
+                    className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      filter === tab
+                        ? "bg-blue-950 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                ),
+              )}
             </div>
           </div>
 
@@ -141,7 +185,9 @@ export default function MilestonesView({
                   <button
                     type="button"
                     onClick={() => onToggleMilestone(item.id)}
-                    aria-label={item.completed ? "Mark as active" : "Mark as complete"}
+                    aria-label={
+                      item.completed ? "Mark as active" : "Mark as complete"
+                    }
                     className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition ${
                       item.completed
                         ? "border-emerald-600 bg-emerald-600 text-white"
@@ -171,7 +217,9 @@ export default function MilestonesView({
                   <div className="min-w-0 flex-1">
                     <div
                       className={`text-sm font-bold ${
-                        item.completed ? "text-slate-400 line-through" : "text-slate-900"
+                        item.completed
+                          ? "text-slate-400 line-through"
+                          : "text-slate-900"
                       }`}
                     >
                       {item.title}
@@ -222,15 +270,20 @@ export default function MilestonesView({
           className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6"
         >
           <div className="font-display text-lg font-extrabold text-slate-950">
-            {editingId !== null ? "Edit Milestone Entry" : "Add Milestone Entry"}
+            {editingId !== null
+              ? "Edit Milestone Entry"
+              : "Add Milestone Entry"}
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            Schedule defense dates, chapter deadlines, ethics renewals, or consultations.
+            Schedule defense dates, chapter deadlines, ethics renewals, or
+            consultations.
           </p>
 
           <div className="mt-5 space-y-4">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Milestone title *</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Milestone title *
+              </span>
               <input
                 required
                 value={title}
@@ -242,7 +295,9 @@ export default function MilestonesView({
 
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Day (01–31)</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Day (01–31)
+                </span>
                 <input
                   type="number"
                   min={1}
@@ -253,7 +308,9 @@ export default function MilestonesView({
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Month</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Month
+                </span>
                 <select
                   value={month}
                   onChange={(e) => setMonth(e.target.value)}
@@ -269,7 +326,9 @@ export default function MilestonesView({
             </div>
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Details / Venue / Time</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Details / Venue / Time
+              </span>
               <input
                 value={meta}
                 onChange={(e) => setMeta(e.target.value)}
@@ -279,7 +338,9 @@ export default function MilestonesView({
             </label>
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Priority level</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Priority level
+              </span>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
@@ -307,13 +368,18 @@ export default function MilestonesView({
                 type="submit"
                 className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-blue-900"
               >
-                <Icon name={editingId !== null ? "check" : "plus"} className="size-4 text-amber-300" />
-                {editingId !== null ? "Save milestone changes" : "Add milestone to calendar"}
+                <Icon
+                  name={editingId !== null ? "check" : "plus"}
+                  className="size-4 text-amber-300"
+                />
+                {editingId !== null
+                  ? "Save milestone changes"
+                  : "Add milestone to calendar"}
               </button>
             </div>
           </div>
         </form>
       </div>
     </div>
-  );
+  )
 }

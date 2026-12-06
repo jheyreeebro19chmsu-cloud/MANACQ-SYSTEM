@@ -1,16 +1,20 @@
-import { useRef, type ChangeEvent } from "react";
-import type { DashboardState } from "../api/grpmis";
-import { canAccessAdminDashboard, canManageUsers, type AuditEntry } from "../store/localStore";
-import { Icon, type IconName } from "./Icons";
+import { useRef, type ChangeEvent } from "react"
+import type { DashboardState } from "../api/grpmis"
+import {
+  canAccessAdminDashboard,
+  canManageUsers,
+  type AuditEntry,
+} from "../store/localStore"
+import { Icon, type IconName } from "./Icons"
 
 interface SystemFunctionsViewProps {
-  state: DashboardState;
-  backendConnected: boolean;
-  auditLog: AuditEntry[];
-  onNavigate: (nav: string) => void;
-  onOpenPanel: (panel: string) => void;
-  onImportState: (imported: DashboardState) => void;
-  onExportSuccess: (message: string) => void;
+  state: DashboardState
+  backendConnected: boolean
+  auditLog: AuditEntry[]
+  onNavigate: (nav: string) => void
+  onOpenPanel: (panel: string) => void
+  onImportState: (imported: DashboardState) => void
+  onExportSuccess: (message: string) => void
 }
 
 export default function SystemFunctionsView({
@@ -22,20 +26,20 @@ export default function SystemFunctionsView({
   onImportState,
   onExportSuccess,
 }: SystemFunctionsViewProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const completedMilestones = state.milestones.filter((m) => m.completed).length;
-  const pendingFeedback = state.feedback.filter((f) => !f.acknowledged).length;
+  const completedMilestones = state.milestones.filter((m) => m.completed).length
+  const pendingFeedback = state.feedback.filter((f) => !f.acknowledged).length
 
   const functionsList: {
-    title: string;
-    icon: IconName;
-    color: string;
-    metric: string;
-    description: string;
-    capabilities: string[];
-    actionLabel: string;
-    onAction: () => void;
+    title: string
+    icon: IconName
+    color: string
+    metric: string
+    description: string
+    capabilities: string[]
+    actionLabel: string
+    onAction: () => void
   }[] = [
     {
       title: "Research Topic Registry & REC Tracking",
@@ -169,7 +173,7 @@ export default function SystemFunctionsView({
             color: "violet",
             metric: state.user.role,
             description:
-              "Individual login accounts with role-based access for Graduate Students, Faculty Advisers, Program Coordinators, Research Admins, and System Admins.",
+              "Individual login accounts with role-based access for Graduate Students and Faculty Advisers.",
             capabilities: [
               "Separate login account per system role",
               "Provision accounts & manage active status",
@@ -180,41 +184,41 @@ export default function SystemFunctionsView({
           },
         ]
       : []),
-  ];
+  ]
 
   const handleExportBackup = () => {
-    const payload = JSON.stringify(state, null, 2);
-    const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `grpmis-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    onExportSuccess("Full GRPMIS workspace backup exported (.json)");
-  };
+    const payload = JSON.stringify(state, null, 2)
+    const blob = new Blob([payload], { type: "application/json;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `grpmis-backup-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    onExportSuccess("Full GRPMIS workspace backup exported (.json)")
+  }
 
   const handleImportFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as DashboardState;
+        const parsed = JSON.parse(String(reader.result)) as DashboardState
         if (parsed && parsed.user && Array.isArray(parsed.research_topics)) {
-          onImportState(parsed);
+          onImportState(parsed)
         } else {
-          onExportSuccess("Invalid backup file structure");
+          onExportSuccess("Invalid backup file structure")
         }
       } catch {
-        onExportSuccess("Could not parse JSON backup file");
+        onExportSuccess("Could not parse JSON backup file")
       }
-    };
-    reader.readAsText(file);
-    event.target.value = "";
-  };
+    }
+    reader.readAsText(file)
+    event.target.value = ""
+  }
 
   return (
     <div className="space-y-6">
@@ -235,7 +239,9 @@ export default function SystemFunctionsView({
             GRPMIS Core System Functions & Architecture
           </h2>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            Every module below is fully operational. Launch any function directly, inspect the live activity audit log, or export/restore your full workspace database.
+            Every module below is fully operational. Launch any function
+            directly, inspect the live activity audit log, or export/restore
+            your full workspace database.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -273,15 +279,21 @@ export default function SystemFunctionsView({
             className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-200"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className={`flex size-10 items-center justify-center rounded-xl icon-${fn.color}`}>
+              <div
+                className={`flex size-10 items-center justify-center rounded-xl icon-${fn.color}`}
+              >
                 <Icon name={fn.icon} className="size-5" />
               </div>
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold text-slate-600">
                 {fn.metric}
               </span>
             </div>
-            <h3 className="mt-4 font-display text-sm font-extrabold text-slate-950">{fn.title}</h3>
-            <p className="mt-1.5 text-xs leading-5 text-slate-500">{fn.description}</p>
+            <h3 className="mt-4 font-display text-sm font-extrabold text-slate-950">
+              {fn.title}
+            </h3>
+            <p className="mt-1.5 text-xs leading-5 text-slate-500">
+              {fn.description}
+            </p>
             <ul className="mt-4 space-y-1.5 text-[11px] text-slate-600">
               {fn.capabilities.map((cap) => (
                 <li key={cap} className="flex items-start gap-2">
@@ -311,7 +323,8 @@ export default function SystemFunctionsView({
               Live System Activity & Audit Log
             </h3>
             <p className="mt-1 text-xs text-slate-400">
-              Timestamped record of recent actions performed across GRPMIS modules.
+              Timestamped record of recent actions performed across GRPMIS
+              modules.
             </p>
           </div>
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
@@ -321,18 +334,25 @@ export default function SystemFunctionsView({
 
         <div className="mt-4 divide-y divide-slate-100">
           {auditLog.slice(0, 10).map((entry) => (
-            <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <div
+              key={entry.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-3"
+            >
               <div className="flex items-center gap-3">
                 <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-blue-800">
                   {entry.module}
                 </span>
-                <span className="text-xs font-semibold text-slate-700">{entry.action}</span>
+                <span className="text-xs font-semibold text-slate-700">
+                  {entry.action}
+                </span>
               </div>
-              <span className="text-[11px] font-medium text-slate-400">{entry.timestamp}</span>
+              <span className="text-[11px] font-medium text-slate-400">
+                {entry.timestamp}
+              </span>
             </div>
           ))}
         </div>
       </div>
     </div>
-  );
+  )
 }

@@ -8,9 +8,6 @@ from pydantic import BaseModel, Field
 VALID_ROLES = (
     "Graduate Student",
     "Faculty Adviser",
-    "Graduate Program Coordinator",
-    "Research Administrator",
-    "System Administrator",
 )
 
 

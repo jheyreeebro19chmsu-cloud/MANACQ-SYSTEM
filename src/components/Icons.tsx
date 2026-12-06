@@ -1,33 +1,6 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react"
 
-export type IconName =
-  | "grid"
-  | "research"
-  | "publication"
-  | "milestone"
-  | "people"
-  | "report"
-  | "settings"
-  | "search"
-  | "bell"
-  | "plus"
-  | "arrow"
-  | "calendar"
-  | "check"
-  | "clock"
-  | "document"
-  | "shield"
-  | "menu"
-  | "lock"
-  | "logout"
-  | "trash"
-  | "edit"
-  | "download"
-  | "send"
-  | "close"
-  | "print"
-  | "folder"
-  | "sliders";
+export type IconName = "grid" | "research" | "publication" | "milestone" | "people" | "report" | "settings" | "search" | "bell" | "plus" | "arrow" | "calendar" | "check" | "clock" | "document" | "shield" | "menu" | "lock" | "logout" | "trash" | "edit" | "download" | "send" | "close" | "print" | "folder" | "sliders"
 
 const iconPaths: Record<IconName, ReactNode> = {
   grid: (
@@ -179,9 +152,15 @@ const iconPaths: Record<IconName, ReactNode> = {
       <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
     </>
   ),
-};
+}
 
-export function Icon({ name, className = "size-5" }: { name: IconName; className?: string }) {
+export function Icon({
+  name,
+  className = "size-5",
+}: {
+  name: IconName
+  className?: string
+}) {
   return (
     <svg
       className={className}
@@ -195,7 +174,7 @@ export function Icon({ name, className = "size-5" }: { name: IconName; className
     >
       {iconPaths[name]}
     </svg>
-  );
+  )
 }
 
 export function Action({
@@ -204,17 +183,17 @@ export function Action({
   className = "",
   label,
 }: {
-  children?: ReactNode;
-  onClick?: () => void;
-  className?: string;
-  label?: string;
+  children?: ReactNode
+  onClick?: () => void
+  className?: string
+  label?: string
 }) {
   const activate = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onClick?.();
+      event.preventDefault()
+      onClick?.()
     }
-  };
+  }
   return (
     <div
       role="button"
@@ -226,7 +205,7 @@ export function Action({
     >
       {children}
     </div>
-  );
+  )
 }
 
 export function Modal({
@@ -236,36 +215,40 @@ export function Modal({
   children,
   wide = false,
 }: {
-  title: string;
-  description: string;
-  onClose: () => void;
-  children: ReactNode;
-  wide?: boolean;
+  title: string
+  description: string
+  onClose: () => void
+  children: ReactNode
+  wide?: boolean
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
       <div
-        className={`max-h-[90vh] w-full overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl md:p-7 ${
+        className={`animate-modal max-h-[90vh] w-full overflow-y-auto rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xl shadow-slate-950/20 md:p-7 ${
           wide ? "max-w-2xl" : "max-w-lg"
         }`}
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
-            <div className="font-display text-xl font-extrabold tracking-tight text-slate-950">{title}</div>
-            <div className="mt-1 text-sm text-slate-500">{description}</div>
+            <div className="font-display text-xl font-extrabold tracking-tight text-slate-950">
+              {title}
+            </div>
+            <div className="mt-1 text-xs leading-5 text-slate-500">
+              {description}
+            </div>
           </div>
           <Action
             label="Close dialog"
             onClick={onClose}
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200"
+            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
           >
             <Icon name="close" className="size-4" />
           </Action>
         </div>
-        <div className="mt-6">{children}</div>
+        <div className="mt-5">{children}</div>
       </div>
     </div>
-  );
+  )
 }
 
-export default Icon;
+export default Icon

@@ -1,30 +1,38 @@
-import { useState, type FormEvent } from "react";
-import type { DashboardState, GenerateReportPayload, ReportItem } from "../api/grpmis";
-import { Icon, Modal } from "./Icons";
+import { useState, type FormEvent } from "react"
+import type {
+  DashboardState,
+  GenerateReportPayload,
+  ReportItem,
+} from "../api/grpmis"
+import { Icon, Modal } from "./Icons"
 
 const REPORT_TYPES = [
   "Semester Progress Summary",
   "Adviser Review Packet",
   "Publication Readiness Dossier",
   "Milestone Compliance Report",
-];
+]
 
 interface ReportsViewProps {
-  state: DashboardState;
-  onGenerateReport: (payload: GenerateReportPayload) => Promise<void>;
-  onDeleteReport: (id: number) => Promise<void>;
+  state: DashboardState
+  onGenerateReport: (payload: GenerateReportPayload) => Promise<void>
+  onDeleteReport: (id: number) => Promise<void>
 }
 
-function triggerFileDownload(filename: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+function triggerFileDownload(
+  filename: string,
+  content: string,
+  mimeType: string,
+) {
+  const blob = new Blob([content], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 export default function ReportsView({
@@ -32,22 +40,22 @@ export default function ReportsView({
   onGenerateReport,
   onDeleteReport,
 }: ReportsViewProps) {
-  const [title, setTitle] = useState("Semester Progress Summary — AY 2026–2027");
-  const [reportType, setReportType] = useState(REPORT_TYPES[0]);
-  const [notes, setNotes] = useState("");
-  const [previewReport, setPreviewReport] = useState<ReportItem | null>(null);
+  const [title, setTitle] = useState("Semester Progress Summary — AY 2026–2027")
+  const [reportType, setReportType] = useState(REPORT_TYPES[0])
+  const [notes, setNotes] = useState("")
+  const [previewReport, setPreviewReport] = useState<ReportItem | null>(null)
 
-  const completedMilestones = state.milestones.filter((m) => m.completed).length;
+  const completedMilestones = state.milestones.filter((m) => m.completed).length
 
   const handleGenerate = async (event: FormEvent) => {
-    event.preventDefault();
+    event.preventDefault()
     await onGenerateReport({
       title: title.trim() || reportType,
       report_type: reportType,
       notes: notes.trim(),
-    });
-    setNotes("");
-  };
+    })
+    setNotes("")
+  }
 
   const exportReportMarkdown = (report: ReportItem) => {
     const lines = [
@@ -66,7 +74,8 @@ export default function ReportsView({
       "",
       "## Registered Research Topics",
       ...state.research_topics.map(
-        (t) => `- **${t.title}** (${t.category} · ${t.phase} · ${t.progress}% · REC: ${t.ethics_code})`,
+        (t) =>
+          `- **${t.title}** (${t.category} · ${t.phase} · ${t.progress}% · REC: ${t.ethics_code})`,
       ),
       "",
       "## Active Manuscripts & Publications",
@@ -76,13 +85,21 @@ export default function ReportsView({
       "",
       "## Executive Notes",
       report.notes || "No additional notes provided.",
-    ];
-    const safeName = report.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40);
-    triggerFileDownload(`${safeName || "grpmis-report"}.md`, lines.join("\n"), "text/markdown;charset=utf-8");
-  };
+    ]
+    const safeName = report.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .slice(0, 40)
+    triggerFileDownload(
+      `${safeName || "grpmis-report"}.md`,
+      lines.join("\n"),
+      "text/markdown;charset=utf-8",
+    )
+  }
 
   const exportAllCsv = () => {
-    const header = "ID,Title,Report Type,Research Progress (%),Readiness Score,Completed Milestones,Created At,Notes";
+    const header =
+      "ID,Title,Report Type,Research Progress (%),Readiness Score,Completed Milestones,Created At,Notes"
     const rows = state.reports.map((r) =>
       [
         r.id,
@@ -94,9 +111,13 @@ export default function ReportsView({
         `"${r.created_at}"`,
         `"${(r.notes || "").replace(/"/g, '""')}"`,
       ].join(","),
-    );
-    triggerFileDownload("grpmis-reports-export.csv", [header, ...rows].join("\n"), "text/csv;charset=utf-8");
-  };
+    )
+    triggerFileDownload(
+      "grpmis-reports-export.csv",
+      [header, ...rows].join("\n"),
+      "text/csv;charset=utf-8",
+    )
+  }
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1.15fr_1.45fr]">
@@ -109,7 +130,8 @@ export default function ReportsView({
           Generate Institutional Report
         </div>
         <p className="mt-1 text-xs text-slate-400">
-          Capture a timestamped snapshot of your current research metrics, topics, and compliance.
+          Capture a timestamped snapshot of your current research metrics,
+          topics, and compliance.
         </p>
 
         {/* Live Snapshot Preview */}
@@ -142,7 +164,9 @@ export default function ReportsView({
 
         <div className="mt-5 space-y-4">
           <label className="block">
-            <span className="mb-1.5 block text-xs font-bold text-slate-700">Report title *</span>
+            <span className="mb-1.5 block text-xs font-bold text-slate-700">
+              Report title *
+            </span>
             <input
               required
               value={title}
@@ -152,7 +176,9 @@ export default function ReportsView({
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-bold text-slate-700">Report category</span>
+            <span className="mb-1.5 block text-xs font-bold text-slate-700">
+              Report category
+            </span>
             <select
               value={reportType}
               onChange={(e) => setReportType(e.target.value)}
@@ -218,7 +244,8 @@ export default function ReportsView({
 
         {state.reports.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
-            No reports generated yet. Use the form on the left to create your first snapshot.
+            No reports generated yet. Use the form on the left to create your
+            first snapshot.
           </div>
         ) : (
           state.reports.map((report) => (
@@ -270,20 +297,28 @@ export default function ReportsView({
               <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
                 <div>
                   <span className="text-slate-400">Progress:</span>{" "}
-                  <strong className="text-slate-800">{report.research_progress}%</strong>
+                  <strong className="text-slate-800">
+                    {report.research_progress}%
+                  </strong>
                 </div>
                 <div>
                   <span className="text-slate-400">Readiness:</span>{" "}
-                  <strong className="text-slate-800">{report.readiness_score}/100</strong>
+                  <strong className="text-slate-800">
+                    {report.readiness_score}/100
+                  </strong>
                 </div>
                 <div>
                   <span className="text-slate-400">Milestones:</span>{" "}
-                  <strong className="text-slate-800">{report.completed_milestones} done</strong>
+                  <strong className="text-slate-800">
+                    {report.completed_milestones} done
+                  </strong>
                 </div>
               </div>
 
               {report.notes && (
-                <p className="mt-3 text-xs leading-5 text-slate-500">{report.notes}</p>
+                <p className="mt-3 text-xs leading-5 text-slate-500">
+                  {report.notes}
+                </p>
               )}
             </div>
           ))
@@ -302,24 +337,32 @@ export default function ReportsView({
               <div className="font-display text-xl font-extrabold text-blue-950">
                 {previewReport.research_progress}%
               </div>
-              <div className="text-[10px] font-bold uppercase text-slate-400">Progress</div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">
+                Progress
+              </div>
             </div>
             <div>
               <div className="font-display text-xl font-extrabold text-emerald-700">
                 {previewReport.readiness_score}/100
               </div>
-              <div className="text-[10px] font-bold uppercase text-slate-400">Readiness</div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">
+                Readiness
+              </div>
             </div>
             <div>
               <div className="font-display text-xl font-extrabold text-amber-700">
                 {previewReport.completed_milestones}
               </div>
-              <div className="text-[10px] font-bold uppercase text-slate-400">Milestones Done</div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">
+                Milestones Done
+              </div>
             </div>
           </div>
           <div className="mt-4 rounded-xl border border-slate-200 p-4 text-xs leading-6 text-slate-600">
             <div className="font-bold text-slate-800">Executive Remarks</div>
-            <p className="mt-1">{previewReport.notes || "No executive remarks recorded."}</p>
+            <p className="mt-1">
+              {previewReport.notes || "No executive remarks recorded."}
+            </p>
           </div>
           <div className="mt-5 flex justify-end gap-2">
             <button
@@ -342,5 +385,5 @@ export default function ReportsView({
         </Modal>
       )}
     </div>
-  );
+  )
 }

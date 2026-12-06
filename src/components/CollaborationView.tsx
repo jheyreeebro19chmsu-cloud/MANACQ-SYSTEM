@@ -1,31 +1,46 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react"
 import type {
   ConsultationRecord,
   CreateConsultationPayload,
   CreateFeedbackPayload,
   FeedbackItem,
-} from "../api/grpmis";
-import { Icon } from "./Icons";
+} from "../api/grpmis"
+import { Icon } from "./Icons"
 
 interface CollaborationViewProps {
-  feedback: FeedbackItem[];
-  consultations: ConsultationRecord[];
-  assignedAdviser: string;
-  onAssignAdviser: (adviser: string) => Promise<void>;
-  onCreateFeedback: (payload: CreateFeedbackPayload) => Promise<void>;
-  onAcknowledgeFeedback: (id: number) => Promise<void>;
-  onReplyFeedback: (id: number, reply: string) => Promise<void>;
-  onDeleteFeedback: (id: number) => Promise<void>;
-  onCreateConsultation: (payload: CreateConsultationPayload) => Promise<void>;
-  onToggleConsultation: (id: number) => Promise<void>;
-  onDeleteConsultation: (id: number) => Promise<void>;
+  feedback: FeedbackItem[]
+  consultations: ConsultationRecord[]
+  assignedAdviser: string
+  onAssignAdviser: (adviser: string) => Promise<void>
+  onCreateFeedback: (payload: CreateFeedbackPayload) => Promise<void>
+  onAcknowledgeFeedback: (id: number) => Promise<void>
+  onReplyFeedback: (id: number, reply: string) => Promise<void>
+  onDeleteFeedback: (id: number) => Promise<void>
+  onCreateConsultation: (payload: CreateConsultationPayload) => Promise<void>
+  onToggleConsultation: (id: number) => Promise<void>
+  onDeleteConsultation: (id: number) => Promise<void>
 }
 
 const ADVISERS = [
-  { name: "Dr. Roberto Reyes", initials: "DR", role: "Lead Thesis Adviser", dept: "College of Education" },
-  { name: "Dr. Andrea Lim", initials: "AL", role: "Methodology Panelist", dept: "Graduate Studies" },
-  { name: "Prof. Miguel Santos", initials: "MS", role: "Statistical Consultant", dept: "Research & Development" },
-];
+  {
+    name: "Dr. Roberto Reyes",
+    initials: "DR",
+    role: "Lead Thesis Adviser",
+    dept: "College of Education",
+  },
+  {
+    name: "Dr. Andrea Lim",
+    initials: "AL",
+    role: "Methodology Panelist",
+    dept: "Graduate Studies",
+  },
+  {
+    name: "Prof. Miguel Santos",
+    initials: "MS",
+    role: "Statistical Consultant",
+    dept: "Research & Development",
+  },
+]
 
 export default function CollaborationView({
   feedback,
@@ -40,41 +55,49 @@ export default function CollaborationView({
   onToggleConsultation,
   onDeleteConsultation,
 }: CollaborationViewProps) {
-  const [subTab, setSubTab] = useState<"feedback" | "consultations">("feedback");
-  const [filter, setFilter] = useState<"All" | "Pending" | "Acknowledged">("All");
-  const [adviserName, setAdviserName] = useState(assignedAdviser || "Dr. Roberto Reyes");
-  const [section, setSection] = useState("Chapter 3 · Methodology");
-  const [comment, setComment] = useState("");
-  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
+  const [subTab, setSubTab] = useState<"feedback" | "consultations">("feedback")
+  const [filter, setFilter] = useState<"All" | "Pending" | "Acknowledged">(
+    "All",
+  )
+  const [adviserName, setAdviserName] = useState(
+    assignedAdviser || "Dr. Roberto Reyes",
+  )
+  const [section, setSection] = useState("Chapter 3 · Methodology")
+  const [comment, setComment] = useState("")
+  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({})
 
   // Consultation form state
-  const [cAdviser, setCAdviser] = useState(assignedAdviser || "Dr. Roberto Reyes");
-  const [cDate, setCDate] = useState("Dec 12, 2026 · 10:00 AM");
-  const [cModality, setCModality] = useState("In-Person · Graduate Research Hub");
-  const [cTopic, setCTopic] = useState("");
-  const [cNotes, setCNotes] = useState("");
-  const [cFollowUp, setCFollowUp] = useState("");
+  const [cAdviser, setCAdviser] = useState(
+    assignedAdviser || "Dr. Roberto Reyes",
+  )
+  const [cDate, setCDate] = useState("Dec 12, 2026 · 10:00 AM")
+  const [cModality, setCModality] = useState(
+    "In-Person · Graduate Research Hub",
+  )
+  const [cTopic, setCTopic] = useState("")
+  const [cNotes, setCNotes] = useState("")
+  const [cFollowUp, setCFollowUp] = useState("")
 
   const filtered = feedback.filter((item) => {
-    if (filter === "Pending") return !item.acknowledged;
-    if (filter === "Acknowledged") return item.acknowledged;
-    return true;
-  });
+    if (filter === "Pending") return !item.acknowledged
+    if (filter === "Acknowledged") return item.acknowledged
+    return true
+  })
 
   const handleLogFeedback = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!comment.trim()) return;
+    event.preventDefault()
+    if (!comment.trim()) return
     await onCreateFeedback({
       adviser_name: adviserName.trim() || "Dr. Roberto Reyes",
       section: section.trim() || "General Consultation",
       comment: comment.trim(),
-    });
-    setComment("");
-  };
+    })
+    setComment("")
+  }
 
   const handleLogConsultation = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!cTopic.trim()) return;
+    event.preventDefault()
+    if (!cTopic.trim()) return
     await onCreateConsultation({
       adviser_name: cAdviser,
       date_label: cDate.trim() || "Scheduled",
@@ -82,25 +105,25 @@ export default function CollaborationView({
       topic: cTopic.trim(),
       notes: cNotes.trim(),
       follow_up: cFollowUp.trim() || "Prepare updated manuscript draft.",
-    });
-    setCTopic("");
-    setCNotes("");
-    setCFollowUp("");
-  };
+    })
+    setCTopic("")
+    setCNotes("")
+    setCFollowUp("")
+  }
 
   const handleSendReply = async (id: number) => {
-    const draft = (replyDrafts[id] ?? "").trim();
-    if (!draft) return;
-    await onReplyFeedback(id, draft);
-    setReplyDrafts((prev) => ({ ...prev, [id]: "" }));
-  };
+    const draft = (replyDrafts[id] ?? "").trim()
+    if (!draft) return
+    await onReplyFeedback(id, draft)
+    setReplyDrafts((prev) => ({ ...prev, [id]: "" }))
+  }
 
   return (
     <div className="space-y-6">
       {/* Adviser Assignment Directory */}
       <div className="grid gap-4 md:grid-cols-3">
         {ADVISERS.map((adv, idx) => {
-          const isPrimary = assignedAdviser === adv.name;
+          const isPrimary = assignedAdviser === adv.name
           return (
             <div
               key={adv.name}
@@ -123,9 +146,15 @@ export default function CollaborationView({
                   {adv.initials}
                 </div>
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-slate-900">{adv.name}</div>
-                  <div className="truncate text-xs font-semibold text-blue-700">{adv.role}</div>
-                  <div className="truncate text-[11px] text-slate-400">{adv.dept}</div>
+                  <div className="truncate text-sm font-bold text-slate-900">
+                    {adv.name}
+                  </div>
+                  <div className="truncate text-xs font-semibold text-blue-700">
+                    {adv.role}
+                  </div>
+                  <div className="truncate text-[11px] text-slate-400">
+                    {adv.dept}
+                  </div>
                 </div>
               </div>
               <button
@@ -140,7 +169,7 @@ export default function CollaborationView({
                 {isPrimary ? "Assigned" : "Assign"}
               </button>
             </div>
-          );
+          )
         })}
       </div>
 
@@ -212,8 +241,12 @@ export default function CollaborationView({
                         {item.adviser_initials}
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-slate-900">{item.adviser_name}</div>
-                        <div className="text-[11px] text-slate-400">{item.time_label}</div>
+                        <div className="text-sm font-bold text-slate-900">
+                          {item.adviser_name}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          {item.time_label}
+                        </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -237,7 +270,9 @@ export default function CollaborationView({
                     </div>
                   </div>
 
-                  <p className="mt-3 text-sm leading-6 text-slate-600">{item.comment}</p>
+                  <p className="mt-3 text-sm leading-6 text-slate-600">
+                    {item.comment}
+                  </p>
 
                   <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
                     <Icon name="document" className="size-3.5" />
@@ -249,7 +284,9 @@ export default function CollaborationView({
                       <div className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
                         Your revision response
                       </div>
-                      <p className="mt-1 text-xs leading-5 text-slate-700">{item.reply}</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-700">
+                        {item.reply}
+                      </p>
                     </div>
                   )}
 
@@ -257,7 +294,10 @@ export default function CollaborationView({
                     <input
                       value={replyDrafts[item.id] ?? ""}
                       onChange={(e) =>
-                        setReplyDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                        setReplyDrafts((prev) => ({
+                          ...prev,
+                          [item.id]: e.target.value,
+                        }))
                       }
                       placeholder="Write a revision note or response to your adviser..."
                       className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
@@ -296,12 +336,15 @@ export default function CollaborationView({
               Log Adviser Comment / Feedback
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Record recommendations from panel reviews or submit a section feedback request.
+              Record recommendations from panel reviews or submit a section
+              feedback request.
             </p>
 
             <div className="mt-5 space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Adviser / Panelist</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Adviser / Panelist
+                </span>
                 <select
                   value={adviserName}
                   onChange={(e) => setAdviserName(e.target.value)}
@@ -316,7 +359,9 @@ export default function CollaborationView({
               </label>
 
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Manuscript section</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Manuscript section
+                </span>
                 <input
                   value={section}
                   onChange={(e) => setSection(e.target.value)}
@@ -354,7 +399,8 @@ export default function CollaborationView({
           {/* Consultation Records & Follow-up List */}
           <div className="space-y-4">
             <h2 className="font-display text-lg font-extrabold text-slate-950">
-              Consultation Records & Follow-Up Activities ({consultations.length})
+              Consultation Records & Follow-Up Activities (
+              {consultations.length})
             </h2>
             {consultations.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
@@ -372,7 +418,9 @@ export default function CollaborationView({
                         <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-800">
                           {c.modality}
                         </span>
-                        <span className="text-xs font-semibold text-slate-400">{c.date_label}</span>
+                        <span className="text-xs font-semibold text-slate-400">
+                          {c.date_label}
+                        </span>
                       </div>
                       <h3 className="mt-2 font-display text-base font-extrabold text-slate-950">
                         {c.topic}
@@ -390,12 +438,24 @@ export default function CollaborationView({
                     </button>
                   </div>
 
-                  {c.notes && <p className="mt-3 text-xs leading-5 text-slate-600">{c.notes}</p>}
+                  {c.notes && (
+                    <p className="mt-3 text-xs leading-5 text-slate-600">
+                      {c.notes}
+                    </p>
+                  )}
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3.5">
                     <div className="text-xs">
-                      <span className="font-bold text-slate-700">Follow-up activity: </span>
-                      <span className={c.completed ? "text-slate-400 line-through" : "text-slate-600"}>
+                      <span className="font-bold text-slate-700">
+                        Follow-up activity:{" "}
+                      </span>
+                      <span
+                        className={
+                          c.completed
+                            ? "text-slate-400 line-through"
+                            : "text-slate-600"
+                        }
+                      >
                         {c.follow_up}
                       </span>
                     </div>
@@ -408,7 +468,9 @@ export default function CollaborationView({
                           : "bg-amber-100 text-amber-800 hover:bg-amber-200"
                       }`}
                     >
-                      {c.completed ? "Follow-up completed" : "Mark follow-up done"}
+                      {c.completed
+                        ? "Follow-up completed"
+                        : "Mark follow-up done"}
                     </button>
                   </div>
                 </div>
@@ -425,11 +487,14 @@ export default function CollaborationView({
               Record Consultation Session
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Document adviser meetings, discussion notes, and assigned follow-up activities.
+              Document adviser meetings, discussion notes, and assigned
+              follow-up activities.
             </p>
             <div className="mt-5 space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Adviser</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Adviser
+                </span>
                 <select
                   value={cAdviser}
                   onChange={(e) => setCAdviser(e.target.value)}
@@ -444,7 +509,9 @@ export default function CollaborationView({
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-bold text-slate-700">Date & time</span>
+                  <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                    Date & time
+                  </span>
                   <input
                     value={cDate}
                     onChange={(e) => setCDate(e.target.value)}
@@ -452,20 +519,30 @@ export default function CollaborationView({
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-bold text-slate-700">Modality</span>
+                  <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                    Modality
+                  </span>
                   <select
                     value={cModality}
                     onChange={(e) => setCModality(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
                   >
-                    <option value="In-Person · Graduate Research Hub">In-Person · Research Hub</option>
-                    <option value="Online · Google Meet">Online · Google Meet</option>
-                    <option value="Asynchronous Manuscript Review">Asynchronous Review</option>
+                    <option value="In-Person · Graduate Research Hub">
+                      In-Person · Research Hub
+                    </option>
+                    <option value="Online · Google Meet">
+                      Online · Google Meet
+                    </option>
+                    <option value="Asynchronous Manuscript Review">
+                      Asynchronous Review
+                    </option>
                   </select>
                 </label>
               </div>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Agenda / Topic *</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Agenda / Topic *
+                </span>
                 <input
                   required
                   value={cTopic}
@@ -475,7 +552,9 @@ export default function CollaborationView({
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Discussion summary</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Discussion summary
+                </span>
                 <textarea
                   rows={2}
                   value={cNotes}
@@ -485,7 +564,9 @@ export default function CollaborationView({
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Follow-up activity</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Follow-up activity
+                </span>
                 <input
                   value={cFollowUp}
                   onChange={(e) => setCFollowUp(e.target.value)}
@@ -505,5 +586,5 @@ export default function CollaborationView({
         </div>
       )}
     </div>
-  );
+  )
 }

@@ -365,8 +365,6 @@ def signup(body: SignupRequest) -> LoginResponse:
     allowed_signup_roles = {
         "Graduate Student",
         "Faculty Adviser",
-        "Graduate Program Coordinator",
-        "Research Administrator",
     }
     role = body.role.strip() if body.role.strip() in allowed_signup_roles else "Graduate Student"
     program = body.program.strip() or "Master of Science in Education · Thesis Track"

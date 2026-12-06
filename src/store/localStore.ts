@@ -2,19 +2,19 @@
  * Local persistent fallback store for GRPMIS.
  * Ensures 100% full CRUD functionality and persistence even when running without the Python API.
  */
-import type { DashboardState, SystemRole } from "../api/grpmis";
+import type { DashboardState, SystemRole } from "../api/grpmis"
 
-const STORAGE_KEY = "grpmis_local_state_v4";
-const ACCOUNTS_STORAGE_KEY = "grpmis_local_accounts_v1";
-const SESSION_EMAIL_KEY = "grpmis_local_session_email_v1";
-const AUDIT_STORAGE_KEY = "grpmis_audit_log_v1";
+const STORAGE_KEY = "grpmis_local_state_v4"
+const ACCOUNTS_STORAGE_KEY = "grpmis_local_accounts_v1"
+const SESSION_EMAIL_KEY = "grpmis_local_session_email_v1"
+const AUDIT_STORAGE_KEY = "grpmis_audit_log_v1"
 
 export interface LocalAccount {
-  email: string;
-  password: string;
-  full_name: string;
-  role: string;
-  program: string;
+  email: string
+  password: string
+  full_name: string
+  role: string
+  program: string
 }
 
 export const DEFAULT_ACCOUNTS: LocalAccount[] = [
@@ -32,113 +32,104 @@ export const DEFAULT_ACCOUNTS: LocalAccount[] = [
     role: "Faculty Adviser",
     program: "College of Education · Graduate Faculty",
   },
-  {
-    email: "andrea.lim@chmsu.edu.ph",
-    password: "Coord@2026",
-    full_name: "Dr. Andrea Lim",
-    role: "Graduate Program Coordinator",
-    program: "Graduate School Office · Program Coordination",
-  },
-  {
-    email: "elena.soriano@chmsu.edu.ph",
-    password: "Research@2026",
-    full_name: "Dr. Elena Soriano",
-    role: "Research Administrator",
-    program: "Research & Development Office",
-  },
-  {
-    email: "admin@chmsu.edu.ph",
-    password: "Admin@2026",
-    full_name: "Engr. Marco Tolentino",
-    role: "System Administrator",
-    program: "MIS & ICT Services · Administration",
-  },
-];
+]
+
+const ALLOWED_LOCAL_ROLES = new Set(["Graduate Student", "Faculty Adviser"])
 
 function stateKeyForEmail(email?: string): string {
-  if (!email) return STORAGE_KEY;
-  return `${STORAGE_KEY}_${email.trim().toLowerCase()}`;
+  if (!email) return STORAGE_KEY
+  return `${STORAGE_KEY}_${email.trim().toLowerCase()}`
 }
 
 export function loadLocalAccounts(): LocalAccount[] {
   try {
-    const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY)
     if (raw) {
-      const parsed = JSON.parse(raw) as LocalAccount[];
+      const parsed = JSON.parse(raw) as LocalAccount[]
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Ensure default admin and student accounts are always present
-        const map = new Map(parsed.map((a) => [a.email.toLowerCase(), a]));
+        // Effectively delete any non-Faculty / non-Graduate Student accounts
+        const filtered = parsed.filter((a) => ALLOWED_LOCAL_ROLES.has(a.role))
+        const map = new Map(filtered.map((a) => [a.email.toLowerCase(), a]))
         for (const def of DEFAULT_ACCOUNTS) {
           if (!map.has(def.email.toLowerCase())) {
-            map.set(def.email.toLowerCase(), def);
+            map.set(def.email.toLowerCase(), def)
           }
         }
-        return Array.from(map.values());
+        const cleaned = Array.from(map.values())
+        saveLocalAccounts(cleaned)
+        return cleaned
       }
     }
   } catch {
     // ignore
   }
-  window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(DEFAULT_ACCOUNTS));
-  return [...DEFAULT_ACCOUNTS];
+  window.localStorage.setItem(
+    ACCOUNTS_STORAGE_KEY,
+    JSON.stringify(DEFAULT_ACCOUNTS),
+  )
+  return [...DEFAULT_ACCOUNTS]
 }
 
 export function saveLocalAccounts(accounts: LocalAccount[]): void {
   try {
-    window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+    window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts))
   } catch {
     // ignore
   }
 }
 
-export function authenticateLocalAccount(email: string, password: string): LocalAccount {
-  const cleanEmail = email.trim().toLowerCase();
-  const accounts = loadLocalAccounts();
-  const match = accounts.find((a) => a.email.toLowerCase() === cleanEmail);
+export function authenticateLocalAccount(
+  email: string,
+  password: string,
+): LocalAccount {
+  const cleanEmail = email.trim().toLowerCase()
+  const accounts = loadLocalAccounts()
+  const match = accounts.find((a) => a.email.toLowerCase() === cleanEmail)
   if (!match || match.password !== password) {
-    throw new Error("Invalid institutional email or password.");
+    throw new Error("Invalid institutional email or password.")
   }
-  window.localStorage.setItem(SESSION_EMAIL_KEY, match.email);
-  return match;
+  window.localStorage.setItem(SESSION_EMAIL_KEY, match.email)
+  return match
 }
 
 export function registerLocalAccount(payload: {
-  full_name: string;
-  email: string;
-  password: string;
-  role: string;
-  program: string;
+  full_name: string
+  email: string
+  password: string
+  role: string
+  program: string
 }): LocalAccount {
-  const cleanEmail = payload.email.trim().toLowerCase();
-  const accounts = loadLocalAccounts();
+  const cleanEmail = payload.email.trim().toLowerCase()
+  const accounts = loadLocalAccounts()
   if (accounts.some((a) => a.email.toLowerCase() === cleanEmail)) {
-    throw new Error("An account with this institutional email already exists.");
+    throw new Error("An account with this institutional email already exists.")
   }
   const newAccount: LocalAccount = {
     email: cleanEmail,
     password: payload.password,
     full_name: payload.full_name.trim(),
     role: payload.role || "Graduate Student",
-    program: payload.program.trim() || "Master of Science in Education · Thesis Track",
-  };
-  saveLocalAccounts([...accounts, newAccount]);
-  window.localStorage.setItem(SESSION_EMAIL_KEY, newAccount.email);
-  return newAccount;
+    program:
+      payload.program.trim() || "Master of Science in Education · Thesis Track",
+  }
+  saveLocalAccounts([...accounts, newAccount])
+  window.localStorage.setItem(SESSION_EMAIL_KEY, newAccount.email)
+  return newAccount
 }
 
 export function getLocalSessionEmail(): string | null {
-  return window.localStorage.getItem(SESSION_EMAIL_KEY);
+  return window.localStorage.getItem(SESSION_EMAIL_KEY)
 }
 
 export function clearLocalSessionEmail(): void {
-  window.localStorage.removeItem(SESSION_EMAIL_KEY);
+  window.localStorage.removeItem(SESSION_EMAIL_KEY)
 }
 
 export interface AuditEntry {
-  id: number;
-  action: string;
-  module: string;
-  timestamp: string;
+  id: number
+  action: string
+  module: string
+  timestamp: string
 }
 
 export const READINESS_CHECK_LABELS = [
@@ -147,7 +138,7 @@ export const READINESS_CHECK_LABELS = [
   "Manuscript formatting & citations reviewed (APA 7th)",
   "Similarity / plagiarism screening passed (<15%)",
   "Authorship & conflict-of-interest declarations signed",
-];
+]
 
 export const RESEARCH_LIFECYCLE_PHASES = [
   "Proposal",
@@ -157,7 +148,7 @@ export const RESEARCH_LIFECYCLE_PHASES = [
   "Data Analysis",
   "Manuscript Preparation",
   "Research Completion",
-];
+]
 
 export const RESOURCE_CATEGORIES = [
   "Research Guidelines",
@@ -166,23 +157,14 @@ export const RESOURCE_CATEGORIES = [
   "Institutional Research Policies",
   "Research Forms",
   "Relevant Learning Materials",
-];
+]
 
 export function canAccessAdminDashboard(role: string): boolean {
-  return (
-    role === "Faculty Adviser" ||
-    role === "Graduate Program Coordinator" ||
-    role === "Research Administrator" ||
-    role === "System Administrator"
-  );
+  return role === "Faculty Adviser"
 }
 
 export function canManageUsers(role: string): boolean {
-  return (
-    role === "Graduate Program Coordinator" ||
-    role === "Research Administrator" ||
-    role === "System Administrator"
-  );
+  return role === "Faculty Adviser"
 }
 
 export function getRolePermissions(role: SystemRole): string[] {
@@ -193,78 +175,61 @@ export function getRolePermissions(role: SystemRole): string[] {
         "Manage personal manuscripts, submission dates, and readiness checklists",
         "Record adviser consultations, feedback replies, and follow-up activities",
         "Download templates, forms, and policies from Research Resource Repository",
-      ];
+      ]
     case "Faculty Adviser":
       return [
         "Monitor assigned advisees' research progress and completion milestones",
         "Review manuscripts, log consultation records, and issue section feedback",
-        "Access Administrative Dashboard cohort tracking for assigned students",
-        "Upload mentorship guides and forms to Research Resource Repository",
-      ];
-    case "Graduate Program Coordinator":
-      return [
-        "Consolidated monitoring across graduate program cohorts",
-        "Review publication readiness, completion statistics, and program reports",
-        "Manage student & adviser assignments in User & Access Management",
-        "Collect pilot evaluation feedback for program-level improvements",
-      ];
-    case "Research Administrator":
-      return [
-        "Institution-wide research progress and publication status monitoring",
-        "Generate program-level & institutional administrative reports",
-        "Manage institutional research policies, REC forms, and guidelines",
-        "Audit user access and review platform evaluation metrics",
-      ];
-    case "System Administrator":
-      return [
-        "Full unrestricted access across all 8 GRPMIS functional modules",
-        "Provision accounts, assign system roles, and toggle user access status",
-        "Export/restore full database backups and monitor live security audit logs",
-        "Manage platform configuration, privacy controls, and pilot deployment",
-      ];
+        "Access Faculty Monitoring Dashboard, cohort reports, and pilot evaluations",
+        "Manage graduate student & faculty accounts and publish research resources",
+      ]
   }
 }
 
 export function deriveInitials(name: string): string {
-  const parts = name
-    .replace(/\./g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
+  const parts = name.replace(/\./g, " ").split(/\s+/).filter(Boolean)
   return (
     parts
       .slice(0, 2)
       .map((p) => p[0])
       .join("")
       .toUpperCase() || "GR"
-  );
+  )
 }
 
-export function deriveNameFromEmail(email: string): { full_name: string; initials: string } {
-  const local = email.split("@")[0].replace(/[._-]+/g, " ").trim();
+export function deriveNameFromEmail(
+  email: string,
+): { full_name: string; initials: string } {
+  const local = email
+    .split("@")[0]
+    .replace(/[._-]+/g, " ")
+    .trim()
   const parts = local
     .split(/\s+/)
     .filter(Boolean)
-    .map((p) => p.charAt(0).toUpperCase() + p.slice(1));
-  const full_name = parts.length ? parts.join(" ") : "Graduate Researcher";
-  return { full_name, initials: deriveInitials(full_name) };
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+  const full_name = parts.length ? parts.join(" ") : "Graduate Researcher"
+  return { full_name, initials: deriveInitials(full_name) }
 }
 
 export function createSeedState(
   email = "jhey.ebro@chmsu.edu.ph",
   overrides?: { full_name?: string; role?: string; program?: string },
 ): DashboardState {
-  const cleanEmail = email.trim().toLowerCase();
-  const known = DEFAULT_ACCOUNTS.find((a) => a.email.toLowerCase() === cleanEmail);
+  const cleanEmail = email.trim().toLowerCase()
+  const known = DEFAULT_ACCOUNTS.find(
+    (a) => a.email.toLowerCase() === cleanEmail,
+  )
   const full_name =
     overrides?.full_name?.trim() ||
     known?.full_name ||
-    deriveNameFromEmail(cleanEmail).full_name;
-  const initials = deriveInitials(full_name);
-  const role = overrides?.role || known?.role || "Graduate Student";
+    deriveNameFromEmail(cleanEmail).full_name
+  const initials = deriveInitials(full_name)
+  const role = overrides?.role || known?.role || "Graduate Student"
   const program =
     overrides?.program ||
     known?.program ||
-    "Master of Science in Education · Thesis Track";
+    "Master of Science in Education · Thesis Track"
 
   return {
     user: {
@@ -282,18 +247,61 @@ export function createSeedState(
     email_updates: true,
     notifications_read: false,
     progress_items: [
-      { id: 1, label: "Research Proposal Status", value: 100, status: "Complete", tone: "emerald" },
-      { id: 2, label: "Adviser Review & Endorsement", value: 100, status: "Complete", tone: "emerald" },
-      { id: 3, label: "Ethics Review Status (REC)", value: 100, status: "Complete", tone: "emerald" },
-      { id: 4, label: "Data Collection Status", value: 76, status: "In progress", tone: "blue" },
-      { id: 5, label: "Data Analysis Status", value: 58, status: "In progress", tone: "blue" },
-      { id: 6, label: "Manuscript Preparation", value: 45, status: "In progress", tone: "amber" },
-      { id: 7, label: "Research Completion & Defense", value: 20, status: "In progress", tone: "amber" },
+      {
+        id: 1,
+        label: "Research Proposal Status",
+        value: 100,
+        status: "Complete",
+        tone: "emerald",
+      },
+      {
+        id: 2,
+        label: "Adviser Review & Endorsement",
+        value: 100,
+        status: "Complete",
+        tone: "emerald",
+      },
+      {
+        id: 3,
+        label: "Ethics Review Status (REC)",
+        value: 100,
+        status: "Complete",
+        tone: "emerald",
+      },
+      {
+        id: 4,
+        label: "Data Collection Status",
+        value: 76,
+        status: "In progress",
+        tone: "blue",
+      },
+      {
+        id: 5,
+        label: "Data Analysis Status",
+        value: 58,
+        status: "In progress",
+        tone: "blue",
+      },
+      {
+        id: 6,
+        label: "Manuscript Preparation",
+        value: 45,
+        status: "In progress",
+        tone: "amber",
+      },
+      {
+        id: 7,
+        label: "Research Completion & Defense",
+        value: 20,
+        status: "In progress",
+        tone: "amber",
+      },
     ],
     research_topics: [
       {
         id: 1,
-        title: "Blended Instructional Scaffolding and Mathematical Problem-Solving Competencies of Pre-Service Teachers",
+        title:
+          "Blended Instructional Scaffolding and Mathematical Problem-Solving Competencies of Pre-Service Teachers",
         category: "Thesis",
         adviser: "Dr. Roberto Reyes",
         ethics_code: "CHMSU-REC-2026-041",
@@ -305,7 +313,8 @@ export function createSeedState(
       },
       {
         id: 2,
-        title: "Institutional Readiness for Open-Access Graduate Research Repositories in Western Visayas",
+        title:
+          "Institutional Readiness for Open-Access Graduate Research Repositories in Western Visayas",
         category: "Action Research",
         adviser: "Dr. Andrea Lim",
         ethics_code: "CHMSU-REC-2026-089",
@@ -317,7 +326,8 @@ export function createSeedState(
       },
       {
         id: 3,
-        title: "Formative AI-Assisted Feedback Loops in Graduate Academic Writing Seminars",
+        title:
+          "Formative AI-Assisted Feedback Loops in Graduate Academic Writing Seminars",
         category: "Institutional Study",
         adviser: "Prof. Miguel Santos",
         ethics_code: "CHMSU-REC-2026-112",
@@ -329,7 +339,8 @@ export function createSeedState(
       },
       {
         id: 4,
-        title: "Baseline Assessment of Research Mentorship Satisfaction in State University Graduate Programs",
+        title:
+          "Baseline Assessment of Research Mentorship Satisfaction in State University Graduate Programs",
         category: "Capstone",
         adviser: "Dr. Roberto Reyes",
         ethics_code: "CHMSU-REC-2025-214",
@@ -343,7 +354,8 @@ export function createSeedState(
     publications: [
       {
         id: 1,
-        title: "Scaffolding Quantitative Reasoning in Blended Teacher Education Classrooms",
+        title:
+          "Scaffolding Quantitative Reasoning in Blended Teacher Education Classrooms",
         journal: "Philippine Journal of Educational Measurement & Research",
         authors: `${full_name}, R. Reyes`,
         manuscript_type: "Journal Article",
@@ -358,7 +370,8 @@ export function createSeedState(
       },
       {
         id: 2,
-        title: "Designing Privacy-Preserving Graduate Research Dashboards for State Universities",
+        title:
+          "Designing Privacy-Preserving Graduate Research Dashboards for State Universities",
         journal: "ASEAN Higher Education Technology Conference 2026",
         authors: `${full_name}, A. Lim`,
         manuscript_type: "Conference Paper",
@@ -373,7 +386,8 @@ export function createSeedState(
       },
       {
         id: 3,
-        title: "Open-Access Metadata Standards for Regional Graduate Thesis Repositories",
+        title:
+          "Open-Access Metadata Standards for Regional Graduate Thesis Repositories",
         journal: "Journal of Philippine Librarianship & Information Studies",
         authors: `${full_name}, A. Lim, M. Santos`,
         manuscript_type: "Journal Article",
@@ -388,7 +402,8 @@ export function createSeedState(
       },
       {
         id: 4,
-        title: "Mentorship Communication Patterns and Thesis Completion Outcomes in Public HEIs",
+        title:
+          "Mentorship Communication Patterns and Thesis Completion Outcomes in Public HEIs",
         journal: "CHMSU Graduate Research Journal (Vol. 14, Issue 2)",
         authors: `${full_name}, R. Reyes`,
         manuscript_type: "Journal Article",
@@ -403,13 +418,69 @@ export function createSeedState(
       },
     ],
     milestones: [
-      { id: 1, date: "12", month: "SEP", title: "Thesis proposal defense approved", meta: "Passed with minor revisions · Panel A", status: "Scheduled", completed: true },
-      { id: 2, date: "28", month: "OCT", title: "REC ethics clearance certificate issued", meta: "Protocol CHMSU-REC-2026-041", status: "Priority", completed: true },
-      { id: 3, date: "18", month: "NOV", title: "Submit revised Chapter 3 methodology", meta: "Due in 3 days · Revision deadline", status: "Priority", completed: false },
-      { id: 4, date: "24", month: "NOV", title: "Adviser consultation & dataset audit", meta: "10:00 AM · Graduate Research Hub Room 204", status: "Scheduled", completed: false },
-      { id: 5, date: "06", month: "DEC", title: "Graduate research colloquium", meta: "15-minute oral presentation slot", status: "Upcoming", completed: false },
-      { id: 6, date: "14", month: "DEC", title: "PJEMR manuscript minor revision upload", meta: "Publication requirement · Due Dec 14", status: "Priority", completed: false },
-      { id: 7, date: "22", month: "JAN", title: "Pre-oral defense manuscript submission", meta: "Submit 4 bound copies to Graduate Office", status: "Priority", completed: false },
+      {
+        id: 1,
+        date: "12",
+        month: "SEP",
+        title: "Thesis proposal defense approved",
+        meta: "Passed with minor revisions · Panel A",
+        status: "Scheduled",
+        completed: true,
+      },
+      {
+        id: 2,
+        date: "28",
+        month: "OCT",
+        title: "REC ethics clearance certificate issued",
+        meta: "Protocol CHMSU-REC-2026-041",
+        status: "Priority",
+        completed: true,
+      },
+      {
+        id: 3,
+        date: "18",
+        month: "NOV",
+        title: "Submit revised Chapter 3 methodology",
+        meta: "Due in 3 days · Revision deadline",
+        status: "Priority",
+        completed: false,
+      },
+      {
+        id: 4,
+        date: "24",
+        month: "NOV",
+        title: "Adviser consultation & dataset audit",
+        meta: "10:00 AM · Graduate Research Hub Room 204",
+        status: "Scheduled",
+        completed: false,
+      },
+      {
+        id: 5,
+        date: "06",
+        month: "DEC",
+        title: "Graduate research colloquium",
+        meta: "15-minute oral presentation slot",
+        status: "Upcoming",
+        completed: false,
+      },
+      {
+        id: 6,
+        date: "14",
+        month: "DEC",
+        title: "PJEMR manuscript minor revision upload",
+        meta: "Publication requirement · Due Dec 14",
+        status: "Priority",
+        completed: false,
+      },
+      {
+        id: 7,
+        date: "22",
+        month: "JAN",
+        title: "Pre-oral defense manuscript submission",
+        meta: "Submit 4 bound copies to Graduate Office",
+        status: "Priority",
+        completed: false,
+      },
     ],
     feedback: [
       {
@@ -443,7 +514,8 @@ export function createSeedState(
           "Check normality assumptions using Shapiro-Wilk before running ANCOVA on the posttest scores; document effect sizes (partial eta squared).",
         section: "Chapter 4 · Statistical Plan",
         acknowledged: true,
-        reply: "Completed Shapiro-Wilk diagnostics and added partial eta squared reporting to the analysis script.",
+        reply:
+          "Completed Shapiro-Wilk diagnostics and added partial eta squared reporting to the analysis script.",
       },
       {
         id: 4,
@@ -454,7 +526,8 @@ export function createSeedState(
           "Literature synthesis in Section 2.3 is thorough. Add two recent 2025 ASEAN teacher-education citations to strengthen regional context.",
         section: "Chapter 2 · Literature Review",
         acknowledged: true,
-        reply: "Integrated three 2025 ASEAN peer-reviewed studies and updated APA 7th references.",
+        reply:
+          "Integrated three 2025 ASEAN peer-reviewed studies and updated APA 7th references.",
       },
     ],
     consultations: [
@@ -464,8 +537,10 @@ export function createSeedState(
         date_label: "Nov 24, 2026 · 10:00 AM",
         modality: "In-Person · Graduate Research Hub",
         topic: "Chapter 3 Sampling & Conceptual Framework Alignment",
-        notes: "Reviewed quasi-experimental group matching and verified instrument administration schedule.",
-        follow_up: "Revise Table 4 moderator variables and re-upload Chapter 3 PDF.",
+        notes:
+          "Reviewed quasi-experimental group matching and verified instrument administration schedule.",
+        follow_up:
+          "Revise Table 4 moderator variables and re-upload Chapter 3 PDF.",
         completed: false,
       },
       {
@@ -474,7 +549,8 @@ export function createSeedState(
         date_label: "Nov 10, 2026 · 2:00 PM",
         modality: "Online · Google Meet",
         topic: "ANCOVA Normality & Effect Size Diagnostics",
-        notes: "Walked through SPSS/R scripts for Shapiro-Wilk and Levene's homogeneity checks.",
+        notes:
+          "Walked through SPSS/R scripts for Shapiro-Wilk and Levene's homogeneity checks.",
         follow_up: "Attach diagnostic appendix tables to Chapter 4 draft.",
         completed: true,
       },
@@ -485,7 +561,8 @@ export function createSeedState(
         title: "CHMSU Graduate Thesis & Dissertation Formatting Manual",
         category: "Research Guidelines",
         file_type: "PDF Guide",
-        description: "Official institutional style guide covering margins, pagination, preliminary pages, and APA 7th edition citations.",
+        description:
+          "Official institutional style guide covering margins, pagination, preliminary pages, and APA 7th edition citations.",
         version: "v2026.2",
         updated_at: "2026-10-12",
         content_preview:
@@ -496,7 +573,8 @@ export function createSeedState(
         title: "IMRaD & Thesis Proposal Manuscript Template",
         category: "Research Templates",
         file_type: "DOCX / MD",
-        description: "Structured graduate proposal and IMRaD manuscript template with pre-formatted headings, abstract limits, and tables.",
+        description:
+          "Structured graduate proposal and IMRaD manuscript template with pre-formatted headings, abstract limits, and tables.",
         version: "v2026.1",
         updated_at: "2026-09-25",
         content_preview:
@@ -507,7 +585,8 @@ export function createSeedState(
         title: "CHMSU Journal Submission & Peer-Review Guidelines",
         category: "Publication Guidelines",
         file_type: "PDF Guide",
-        description: "Checklist for Scopus/CHED-recognized journal targeting, similarity thresholds (<15%), and peer-review response letters.",
+        description:
+          "Checklist for Scopus/CHED-recognized journal targeting, similarity thresholds (<15%), and peer-review response letters.",
         version: "v2026.1",
         updated_at: "2026-11-04",
         content_preview:
@@ -518,7 +597,8 @@ export function createSeedState(
         title: "Research Ethics Committee (REC) Protocol & Data Privacy Policy",
         category: "Institutional Research Policies",
         file_type: "Policy Doc",
-        description: "University policy on human participant consent, anonymization, data retention, and Data Privacy Act (RA 10173) compliance.",
+        description:
+          "University policy on human participant consent, anonymization, data retention, and Data Privacy Act (RA 10173) compliance.",
         version: "v2025.4",
         updated_at: "2026-08-19",
         content_preview:
@@ -529,7 +609,8 @@ export function createSeedState(
         title: "REC Form 2A · Ethics Clearance & Adviser Endorsement Form",
         category: "Research Forms",
         file_type: "Fillable Form",
-        description: "Official routing form required before proposal defense and ethics board evaluation.",
+        description:
+          "Official routing form required before proposal defense and ethics board evaluation.",
         version: "v2026.1",
         updated_at: "2026-10-01",
         content_preview:
@@ -540,7 +621,8 @@ export function createSeedState(
         title: "Quantitative & Qualitative Data Analysis Workshop Pack",
         category: "Relevant Learning Materials",
         file_type: "Workshop Deck",
-        description: "Applied reference covering Cronbach's alpha, Shapiro-Wilk tests, ANCOVA, and Braun & Clarke thematic coding.",
+        description:
+          "Applied reference covering Cronbach's alpha, Shapiro-Wilk tests, ANCOVA, and Braun & Clarke thematic coding.",
         version: "v2026.1",
         updated_at: "2026-11-18",
         content_preview:
@@ -548,19 +630,104 @@ export function createSeedState(
       },
     ],
     managed_users: [
-      { id: 1, full_name, email: cleanEmail, role: "Graduate Student", program: "Master of Science in Education", active: true, research_progress: 71, research_stage: "Data Collection", publication_status: "Under Peer Review" },
-      { id: 2, full_name: "Maria Clarisse Villanueva", email: "mc.villanueva@chmsu.edu.ph", role: "Graduate Student", program: "Master of Science in Information Technology", active: true, research_progress: 91, research_stage: "Manuscript Preparation", publication_status: "Accepted" },
-      { id: 3, full_name: "Paolo Lorenzo Navarro", email: "pl.navarro@chmsu.edu.ph", role: "Graduate Student", program: "Master of Public Administration", active: true, research_progress: 58, research_stage: "Ethics Review", publication_status: "Drafting" },
-      { id: 4, full_name: "Angela Mae Bautista", email: "am.bautista@chmsu.edu.ph", role: "Graduate Student", program: "Doctor of Philosophy in Education", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
-      { id: 5, full_name: "Dr. Roberto Reyes", email: "roberto.reyes@chmsu.edu.ph", role: "Faculty Adviser", program: "College of Education", active: true, research_progress: 100, research_stage: "Adviser Review", publication_status: "Published" },
-      { id: 6, full_name: "Dr. Andrea Lim", email: "andrea.lim@chmsu.edu.ph", role: "Graduate Program Coordinator", program: "Graduate School Office", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
-      { id: 7, full_name: "Dr. Elena Soriano", email: "elena.soriano@chmsu.edu.ph", role: "Research Administrator", program: "Research & Development Office", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
-      { id: 8, full_name: "Engr. Marco Tolentino", email: "sysadmin@chmsu.edu.ph", role: "System Administrator", program: "MIS & ICT Services", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
+      {
+        id: 1,
+        full_name,
+        email: cleanEmail,
+        role: "Graduate Student",
+        program: "Master of Science in Education",
+        active: true,
+        research_progress: 71,
+        research_stage: "Data Collection",
+        publication_status: "Under Peer Review",
+      },
+      {
+        id: 2,
+        full_name: "Maria Clarisse Villanueva",
+        email: "mc.villanueva@chmsu.edu.ph",
+        role: "Graduate Student",
+        program: "Master of Science in Information Technology",
+        active: true,
+        research_progress: 91,
+        research_stage: "Manuscript Preparation",
+        publication_status: "Accepted",
+      },
+      {
+        id: 3,
+        full_name: "Paolo Lorenzo Navarro",
+        email: "pl.navarro@chmsu.edu.ph",
+        role: "Graduate Student",
+        program: "Master of Public Administration",
+        active: true,
+        research_progress: 58,
+        research_stage: "Ethics Review",
+        publication_status: "Drafting",
+      },
+      {
+        id: 4,
+        full_name: "Angela Mae Bautista",
+        email: "am.bautista@chmsu.edu.ph",
+        role: "Graduate Student",
+        program: "Doctor of Philosophy in Education",
+        active: true,
+        research_progress: 100,
+        research_stage: "Research Completion",
+        publication_status: "Published",
+      },
+      {
+        id: 5,
+        full_name: "Dr. Roberto Reyes",
+        email: "roberto.reyes@chmsu.edu.ph",
+        role: "Faculty Adviser",
+        program: "College of Education",
+        active: true,
+        research_progress: 100,
+        research_stage: "Adviser Review",
+        publication_status: "Published",
+      },
+      {
+        id: 6,
+        full_name: "Dr. Andrea Lim",
+        email: "andrea.lim@chmsu.edu.ph",
+        role: "Faculty Adviser",
+        program: "Graduate Studies Faculty",
+        active: true,
+        research_progress: 100,
+        research_stage: "Adviser Review",
+        publication_status: "Published",
+      },
     ],
     evaluations: [
-      { id: 1, respondent_role: "Graduate Student", program: "Master of Science in Education", functionality: 5, usability: 5, accessibility: 4, performance: 5, security: 5, usefulness: 5, acceptance: 5, comments: "Centralizes chapter tracking and adviser feedback in one dashboard.", created_at: "2026-12-02 10:15" },
-      { id: 2, respondent_role: "Faculty Adviser", program: "College of Education", functionality: 5, usability: 4, accessibility: 5, performance: 5, security: 5, usefulness: 5, acceptance: 5, comments: "Consultation records and revision logs reduce email back-and-forth.", created_at: "2026-12-03 14:20" },
-      { id: 3, respondent_role: "Graduate Program Coordinator", program: "Graduate School Office", functionality: 5, usability: 5, accessibility: 4, performance: 4, security: 5, usefulness: 5, acceptance: 5, comments: "Program-level completion charts are helpful for accreditation reviews.", created_at: "2026-12-04 09:40" },
+      {
+        id: 1,
+        respondent_role: "Graduate Student",
+        program: "Master of Science in Education",
+        functionality: 5,
+        usability: 5,
+        accessibility: 4,
+        performance: 5,
+        security: 5,
+        usefulness: 5,
+        acceptance: 5,
+        comments:
+          "Centralizes chapter tracking and adviser feedback in one dashboard.",
+        created_at: "2026-12-02 10:15",
+      },
+      {
+        id: 2,
+        respondent_role: "Faculty Adviser",
+        program: "College of Education",
+        functionality: 5,
+        usability: 4,
+        accessibility: 5,
+        performance: 5,
+        security: 5,
+        usefulness: 5,
+        acceptance: 5,
+        comments:
+          "Consultation records and revision logs reduce email back-and-forth.",
+        created_at: "2026-12-03 14:20",
+      },
     ],
     reports: [
       {
@@ -570,7 +737,8 @@ export function createSeedState(
         research_progress: 68,
         readiness_score: 68,
         completed_milestones: 2,
-        notes: "Proposal approved by panel; REC ethics clearance issued; pilot data collection completed across two sections.",
+        notes:
+          "Proposal approved by panel; REC ethics clearance issued; pilot data collection completed across two sections.",
         created_at: "2026-10-30 16:05",
       },
       {
@@ -580,7 +748,8 @@ export function createSeedState(
         research_progress: 70,
         readiness_score: 72,
         completed_milestones: 2,
-        notes: "Compiled Chapter 3 revisions, reliability test tables, and statistical analysis plan for Dr. Reyes and Prof. Santos.",
+        notes:
+          "Compiled Chapter 3 revisions, reliability test tables, and statistical analysis plan for Dr. Reyes and Prof. Santos.",
         created_at: "2026-11-15 11:30",
       },
       {
@@ -590,44 +759,53 @@ export function createSeedState(
         research_progress: 71,
         readiness_score: 75,
         completed_milestones: 2,
-        notes: "PJEMR manuscript passed similarity check (9%) and entered external peer review.",
+        notes:
+          "PJEMR manuscript passed similarity check (9%) and entered external peer review.",
         created_at: "2026-12-01 09:15",
       },
     ],
-  };
+  }
 }
 
 export function recalcMetrics(state: DashboardState): DashboardState {
   const research_progress = state.progress_items.length
-    ? Math.round(state.progress_items.reduce((acc, item) => acc + item.value, 0) / state.progress_items.length)
-    : state.research_progress;
+    ? Math.round(
+        state.progress_items.reduce((acc, item) => acc + item.value, 0) /
+          state.progress_items.length,
+      )
+    : state.research_progress
 
-  let totalChecks = 0;
-  let passedChecks = 0;
+  let totalChecks = 0
+  let passedChecks = 0
   for (const pub of state.publications) {
-    totalChecks += pub.checks.length;
-    passedChecks += pub.checks.filter(Boolean).length;
+    totalChecks += pub.checks.length
+    passedChecks += pub.checks.filter(Boolean).length
   }
-  const readiness_score = totalChecks > 0 ? Math.round((passedChecks / totalChecks) * 100) : state.readiness_score;
-  const feedback_reviewed = state.feedback.length ? state.feedback.every((f) => f.acknowledged) : true;
+  const readiness_score =
+    totalChecks > 0
+      ? Math.round((passedChecks / totalChecks) * 100)
+      : state.readiness_score
+  const feedback_reviewed = state.feedback.length
+    ? state.feedback.every((f) => f.acknowledged)
+    : true
 
   return {
     ...state,
     research_progress,
     readiness_score,
     feedback_reviewed,
-  };
+  }
 }
 
 export function loadLocalState(
   email?: string,
   overrides?: { full_name?: string; role?: string; program?: string },
 ): DashboardState {
-  const key = stateKeyForEmail(email);
+  const key = stateKeyForEmail(email)
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = window.localStorage.getItem(key)
     if (raw) {
-      const parsed = JSON.parse(raw) as DashboardState;
+      const parsed = JSON.parse(raw) as DashboardState
       if (
         parsed &&
         parsed.user &&
@@ -635,37 +813,46 @@ export function loadLocalState(
         Array.isArray(parsed.resources) &&
         Array.isArray(parsed.managed_users)
       ) {
-        return recalcMetrics(parsed);
+        const sanitized: DashboardState = {
+          ...parsed,
+          managed_users: parsed.managed_users.filter((u) =>
+            ALLOWED_LOCAL_ROLES.has(u.role),
+          ),
+        }
+        return recalcMetrics(sanitized)
       }
     }
   } catch {
     // ignore corrupted local storage
   }
-  const seeded = recalcMetrics(createSeedState(email, overrides));
-  saveLocalState(seeded);
-  return seeded;
+  const seeded = recalcMetrics(createSeedState(email, overrides))
+  saveLocalState(seeded)
+  return seeded
 }
 
 export function saveLocalState(state: DashboardState): void {
   try {
-    window.localStorage.setItem(stateKeyForEmail(state.user?.email), JSON.stringify(state));
+    window.localStorage.setItem(
+      stateKeyForEmail(state.user?.email),
+      JSON.stringify(state),
+    )
   } catch {
     // ignore storage quota errors
   }
 }
 
 export function resetLocalState(email?: string): DashboardState {
-  const fresh = recalcMetrics(createSeedState(email));
-  saveLocalState(fresh);
-  return fresh;
+  const fresh = recalcMetrics(createSeedState(email))
+  saveLocalState(fresh)
+  return fresh
 }
 
 export function loadAuditLog(): AuditEntry[] {
   try {
-    const raw = window.localStorage.getItem(AUDIT_STORAGE_KEY);
+    const raw = window.localStorage.getItem(AUDIT_STORAGE_KEY)
     if (raw) {
-      const parsed = JSON.parse(raw) as AuditEntry[];
-      if (Array.isArray(parsed)) return parsed;
+      const parsed = JSON.parse(raw) as AuditEntry[]
+      if (Array.isArray(parsed)) return parsed
     }
   } catch {
     // ignore
@@ -673,7 +860,8 @@ export function loadAuditLog(): AuditEntry[] {
   return [
     {
       id: 1,
-      action: "Institutional workspace initialized with CHMSU role-based access & privacy safeguards",
+      action:
+        "Institutional workspace initialized with CHMSU role-based access & privacy safeguards",
       module: "Security",
       timestamp: "2026-12-06 08:30",
     },
@@ -689,11 +877,11 @@ export function loadAuditLog(): AuditEntry[] {
       module: "Publications",
       timestamp: "2026-12-04 09:15",
     },
-  ];
+  ]
 }
 
 export function appendAuditLog(action: string, module: string): AuditEntry[] {
-  const current = loadAuditLog();
+  const current = loadAuditLog()
   const next: AuditEntry[] = [
     {
       id: nextId(current),
@@ -702,15 +890,15 @@ export function appendAuditLog(action: string, module: string): AuditEntry[] {
       timestamp: new Date().toISOString().slice(0, 16).replace("T", " "),
     },
     ...current,
-  ].slice(0, 30);
+  ].slice(0, 30)
   try {
-    window.localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(next))
   } catch {
     // ignore
   }
-  return next;
+  return next
 }
 
 export function nextId(items: { id: number }[]): number {
-  return items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+  return items.reduce((max, item) => Math.max(max, item.id), 0) + 1
 }

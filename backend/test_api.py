@@ -34,13 +34,10 @@ def run_tests() -> None:
         res = client.get("/api/dashboard")
         assert res.status_code == 401
 
-        # 3. Pre-seeded individual role accounts + strict password verification
+        # 3. Only Graduate Student & Faculty Adviser accounts remain; other roles are rejected
         seeded_role_accounts = [
             ("jhey.ebro@chmsu.edu.ph", "Chmsu@2026", "Graduate Student"),
             ("roberto.reyes@chmsu.edu.ph", "Adviser@2026", "Faculty Adviser"),
-            ("andrea.lim@chmsu.edu.ph", "Coord@2026", "Graduate Program Coordinator"),
-            ("elena.soriano@chmsu.edu.ph", "Research@2026", "Research Administrator"),
-            ("admin@chmsu.edu.ph", "Admin@2026", "System Administrator"),
         ]
         for acct_email, acct_pw, expected_role in seeded_role_accounts:
             assert client.post(
@@ -53,6 +50,17 @@ def run_tests() -> None:
             )
             assert ok_acct.status_code == 200, ok_acct.text
             assert ok_acct.json()["user"]["role"] == expected_role
+
+        # Verify removed admin/coordinator accounts cannot log in
+        for removed_email, removed_pw in [
+            ("admin@chmsu.edu.ph", "Admin@2026"),
+            ("andrea.lim@chmsu.edu.ph", "Coord@2026"),
+            ("elena.soriano@chmsu.edu.ph", "Research@2026"),
+        ]:
+            assert client.post(
+                "/api/auth/login",
+                json={"email": removed_email, "password": removed_pw},
+            ).status_code == 401
 
         # Unregistered email cannot bypass login
         assert client.post(
@@ -243,9 +251,9 @@ def run_tests() -> None:
             "/api/users",
             headers=headers,
             json={
-                "full_name": "Test Coordinator",
-                "email": "coord@chmsu.edu.ph",
-                "role": "Graduate Program Coordinator",
+                "full_name": "Test Faculty",
+                "email": "faculty@chmsu.edu.ph",
+                "role": "Faculty Adviser",
                 "program": "Graduate School",
             },
         )

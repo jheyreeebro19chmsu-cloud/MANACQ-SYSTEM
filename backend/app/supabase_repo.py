@@ -103,9 +103,6 @@ def authenticate_user(email: str, password: str) -> dict[str, Any] | None:
     seeded = {
         "jhey.ebro@chmsu.edu.ph": ("Jhey Ree Ebro", "JE", "Graduate Student", "Master of Science in Education · Thesis Track", "Chmsu@2026"),
         "roberto.reyes@chmsu.edu.ph": ("Dr. Roberto Reyes", "RR", "Faculty Adviser", "College of Education · Graduate Faculty", "Adviser@2026"),
-        "andrea.lim@chmsu.edu.ph": ("Dr. Andrea Lim", "AL", "Graduate Program Coordinator", "Graduate School Office · Program Coordination", "Coord@2026"),
-        "elena.soriano@chmsu.edu.ph": ("Dr. Elena Soriano", "ES", "Research Administrator", "Research & Development Office", "Research@2026"),
-        "admin@chmsu.edu.ph": ("Engr. Marco Tolentino", "MT", "System Administrator", "MIS & ICT Services · Administration", "Admin@2026"),
     }
     if email in seeded:
         s_name, s_init, s_role, s_prog, s_pw = seeded[email]

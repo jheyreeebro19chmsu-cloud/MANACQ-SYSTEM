@@ -1,13 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react"
 import type {
   CreatePublicationPayload,
   Publication,
   UpdatePublicationPayload,
-} from "../api/grpmis";
-import { READINESS_CHECK_LABELS } from "../store/localStore";
-import { Icon } from "./Icons";
+} from "../api/grpmis"
+import { READINESS_CHECK_LABELS } from "../store/localStore"
+import { Icon } from "./Icons"
 
-const MANUSCRIPT_TYPES = ["Journal Article", "Conference Paper", "Book Chapter", "Policy Brief"];
+const MANUSCRIPT_TYPES = [
+  "Journal Article",
+  "Conference Paper",
+  "Book Chapter",
+  "Policy Brief",
+]
 const PUB_STATUSES = [
   "Drafting",
   "Internal Review",
@@ -17,7 +22,7 @@ const PUB_STATUSES = [
   "Accepted",
   "Rejected",
   "Published",
-];
+]
 
 const REVIEW_STATUSES = [
   "Not yet submitted",
@@ -26,7 +31,7 @@ const REVIEW_STATUSES = [
   "External Peer Review (2 Reviewers)",
   "Accepted & Proofed",
   "Declined / Re-target",
-];
+]
 
 const REVISION_STATUSES = [
   "None",
@@ -35,15 +40,18 @@ const REVISION_STATUSES = [
   "Major Revision Pending",
   "Revision Submitted",
   "Completed",
-];
+]
 
 interface PublicationsViewProps {
-  publications: Publication[];
-  readinessScore: number;
-  defaultAuthor: string;
-  onCreatePublication: (payload: CreatePublicationPayload) => Promise<void>;
-  onUpdatePublication: (id: number, payload: UpdatePublicationPayload) => Promise<void>;
-  onDeletePublication: (id: number) => Promise<void>;
+  publications: Publication[]
+  readinessScore: number
+  defaultAuthor: string
+  onCreatePublication: (payload: CreatePublicationPayload) => Promise<void>
+  onUpdatePublication: (
+    id: number,
+    payload: UpdatePublicationPayload,
+  ) => Promise<void>
+  onDeletePublication: (id: number) => Promise<void>
 }
 
 export default function PublicationsView({
@@ -54,60 +62,62 @@ export default function PublicationsView({
   onUpdatePublication,
   onDeletePublication,
 }: PublicationsViewProps) {
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [statusFilter, setStatusFilter] = useState("All")
 
-  const [title, setTitle] = useState("");
-  const [journal, setJournal] = useState("");
-  const [authors, setAuthors] = useState(defaultAuthor);
-  const [manuscriptType, setManuscriptType] = useState("Journal Article");
-  const [status, setStatus] = useState("Drafting");
-  const [targetDate, setTargetDate] = useState("2026-12-20");
-  const [submissionDate, setSubmissionDate] = useState("");
-  const [reviewStatus, setReviewStatus] = useState(REVIEW_STATUSES[0]);
-  const [revisionStatus, setRevisionStatus] = useState(REVISION_STATUSES[0]);
-  const [publicationDate, setPublicationDate] = useState("");
-  const [doi, setDoi] = useState("");
+  const [title, setTitle] = useState("")
+  const [journal, setJournal] = useState("")
+  const [authors, setAuthors] = useState(defaultAuthor)
+  const [manuscriptType, setManuscriptType] = useState("Journal Article")
+  const [status, setStatus] = useState("Drafting")
+  const [targetDate, setTargetDate] = useState("2026-12-20")
+  const [submissionDate, setSubmissionDate] = useState("")
+  const [reviewStatus, setReviewStatus] = useState(REVIEW_STATUSES[0])
+  const [revisionStatus, setRevisionStatus] = useState(REVISION_STATUSES[0])
+  const [publicationDate, setPublicationDate] = useState("")
+  const [doi, setDoi] = useState("")
 
   const filtered =
-    statusFilter === "All" ? publications : publications.filter((p) => p.status === statusFilter);
+    statusFilter === "All"
+      ? publications
+      : publications.filter((p) => p.status === statusFilter)
 
   const resetForm = () => {
-    setTitle("");
-    setJournal("");
-    setAuthors(defaultAuthor);
-    setManuscriptType("Journal Article");
-    setStatus("Drafting");
-    setTargetDate("2026-12-20");
-    setSubmissionDate("");
-    setReviewStatus(REVIEW_STATUSES[0]);
-    setRevisionStatus(REVISION_STATUSES[0]);
-    setPublicationDate("");
-    setDoi("");
-    setEditingId(null);
-    setShowForm(false);
-  };
+    setTitle("")
+    setJournal("")
+    setAuthors(defaultAuthor)
+    setManuscriptType("Journal Article")
+    setStatus("Drafting")
+    setTargetDate("2026-12-20")
+    setSubmissionDate("")
+    setReviewStatus(REVIEW_STATUSES[0])
+    setRevisionStatus(REVISION_STATUSES[0])
+    setPublicationDate("")
+    setDoi("")
+    setEditingId(null)
+    setShowForm(false)
+  }
 
   const openEdit = (pub: Publication) => {
-    setEditingId(pub.id);
-    setTitle(pub.title);
-    setJournal(pub.journal);
-    setAuthors(pub.authors);
-    setManuscriptType(pub.manuscript_type);
-    setStatus(pub.status);
-    setTargetDate(pub.target_date);
-    setSubmissionDate(pub.submission_date || "");
-    setReviewStatus(pub.review_status || REVIEW_STATUSES[0]);
-    setRevisionStatus(pub.revision_status || REVISION_STATUSES[0]);
-    setPublicationDate(pub.publication_date || "");
-    setDoi(pub.doi);
-    setShowForm(true);
-  };
+    setEditingId(pub.id)
+    setTitle(pub.title)
+    setJournal(pub.journal)
+    setAuthors(pub.authors)
+    setManuscriptType(pub.manuscript_type)
+    setStatus(pub.status)
+    setTargetDate(pub.target_date)
+    setSubmissionDate(pub.submission_date || "")
+    setReviewStatus(pub.review_status || REVIEW_STATUSES[0])
+    setRevisionStatus(pub.revision_status || REVISION_STATUSES[0])
+    setPublicationDate(pub.publication_date || "")
+    setDoi(pub.doi)
+    setShowForm(true)
+  }
 
   const submitForm = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!title.trim() || !journal.trim()) return;
+    event.preventDefault()
+    if (!title.trim() || !journal.trim()) return
     if (editingId !== null) {
       await onUpdatePublication(editingId, {
         title: title.trim(),
@@ -121,7 +131,7 @@ export default function PublicationsView({
         revision_status: revisionStatus,
         publication_date: publicationDate,
         doi: doi.trim(),
-      });
+      })
     } else {
       await onCreatePublication({
         title: title.trim(),
@@ -136,17 +146,19 @@ export default function PublicationsView({
         publication_date: publicationDate,
         doi: doi.trim(),
         checks: [true, false, false, false, false],
-      });
+      })
     }
-    resetForm();
-  };
+    resetForm()
+  }
 
   const toggleCheck = async (pub: Publication, checkIndex: number) => {
-    const nextChecks = pub.checks.map((val, idx) => (idx === checkIndex ? !val : val));
-    await onUpdatePublication(pub.id, { checks: nextChecks });
-  };
+    const nextChecks = pub.checks.map((val, idx) =>
+      idx === checkIndex ? !val : val,
+    )
+    await onUpdatePublication(pub.id, { checks: nextChecks })
+  }
 
-  const ringDegrees = Math.round((readinessScore / 100) * 360);
+  const ringDegrees = Math.round((readinessScore / 100) * 360)
 
   return (
     <div className="space-y-6">
@@ -162,7 +174,9 @@ export default function PublicationsView({
             >
               <div className="flex size-19 items-center justify-center rounded-full bg-blue-950">
                 <div className="text-center">
-                  <span className="font-display text-2xl font-extrabold">{readinessScore}</span>
+                  <span className="font-display text-2xl font-extrabold">
+                    {readinessScore}
+                  </span>
                   <span className="text-xs text-blue-300">/100</span>
                 </div>
               </div>
@@ -172,10 +186,12 @@ export default function PublicationsView({
                 Aggregate Readiness Score
               </div>
               <div className="mt-1 font-display text-2xl font-extrabold">
-                {publications.length} Active Manuscript{publications.length === 1 ? "" : "s"}
+                {publications.length} Active Manuscript
+                {publications.length === 1 ? "" : "s"}
               </div>
               <p className="mt-1 max-w-lg text-xs leading-5 text-blue-200">
-                Toggle publication readiness checks on each manuscript below to automatically compute your institutional readiness score.
+                Toggle publication readiness checks on each manuscript below to
+                automatically compute your institutional readiness score.
               </p>
             </div>
           </div>
@@ -183,8 +199,8 @@ export default function PublicationsView({
           <button
             type="button"
             onClick={() => {
-              if (showForm) resetForm();
-              else setShowForm(true);
+              if (showForm) resetForm()
+              else setShowForm(true)
             }}
             className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-blue-950 shadow-md hover:bg-blue-50"
           >
@@ -201,11 +217,15 @@ export default function PublicationsView({
           className="rounded-2xl border border-blue-200 bg-white p-6 shadow-md"
         >
           <div className="font-display text-lg font-extrabold text-slate-950">
-            {editingId !== null ? "Edit Manuscript Entry" : "Register New Publication Manuscript"}
+            {editingId !== null
+              ? "Edit Manuscript Entry"
+              : "Register New Publication Manuscript"}
           </div>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Manuscript title *</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Manuscript title *
+              </span>
               <input
                 required
                 value={title}
@@ -215,7 +235,9 @@ export default function PublicationsView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Target journal / conference *</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Target journal / conference *
+              </span>
               <input
                 required
                 value={journal}
@@ -225,7 +247,9 @@ export default function PublicationsView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Authors</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Authors
+              </span>
               <input
                 value={authors}
                 onChange={(e) => setAuthors(e.target.value)}
@@ -234,7 +258,9 @@ export default function PublicationsView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Type</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Type
+              </span>
               <select
                 value={manuscriptType}
                 onChange={(e) => setManuscriptType(e.target.value)}
@@ -248,7 +274,9 @@ export default function PublicationsView({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Submission status</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Submission status
+              </span>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
@@ -262,7 +290,9 @@ export default function PublicationsView({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Target date</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Target date
+              </span>
               <input
                 type="date"
                 value={targetDate}
@@ -271,7 +301,9 @@ export default function PublicationsView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Submission date</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Submission date
+              </span>
               <input
                 type="date"
                 value={submissionDate}
@@ -280,7 +312,9 @@ export default function PublicationsView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Review status</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Review status
+              </span>
               <select
                 value={reviewStatus}
                 onChange={(e) => setReviewStatus(e.target.value)}
@@ -294,7 +328,9 @@ export default function PublicationsView({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Revision status</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Revision status
+              </span>
               <select
                 value={revisionStatus}
                 onChange={(e) => setRevisionStatus(e.target.value)}
@@ -308,7 +344,9 @@ export default function PublicationsView({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Publication date</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Publication date
+              </span>
               <input
                 type="date"
                 value={publicationDate}
@@ -317,7 +355,9 @@ export default function PublicationsView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">DOI / Tracking ID (optional)</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                DOI / Tracking ID (optional)
+              </span>
               <input
                 value={doi}
                 onChange={(e) => setDoi(e.target.value)}
@@ -370,8 +410,8 @@ export default function PublicationsView({
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           {filtered.map((pub) => {
-            const passed = pub.checks.filter(Boolean).length;
-            const pct = Math.round((passed / pub.checks.length) * 100);
+            const passed = pub.checks.filter(Boolean).length
+            const pct = Math.round((passed / pub.checks.length) * 100)
             return (
               <div
                 key={pub.id}
@@ -407,12 +447,18 @@ export default function PublicationsView({
                 <h3 className="mt-3 font-display text-base font-extrabold text-slate-950">
                   {pub.title}
                 </h3>
-                <div className="mt-1 text-xs font-semibold text-blue-700">{pub.journal}</div>
+                <div className="mt-1 text-xs font-semibold text-blue-700">
+                  {pub.journal}
+                </div>
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                   <span>Authors: {pub.authors}</span>
                   <span>Target: {pub.target_date || "TBD"}</span>
-                  {pub.submission_date && <span>Submitted: {pub.submission_date}</span>}
-                  {pub.publication_date && <span>Published: {pub.publication_date}</span>}
+                  {pub.submission_date && (
+                    <span>Submitted: {pub.submission_date}</span>
+                  )}
+                  {pub.publication_date && (
+                    <span>Published: {pub.publication_date}</span>
+                  )}
                   {pub.doi && <span>DOI: {pub.doi}</span>}
                 </div>
                 <div className="mt-2.5 flex flex-wrap gap-2 text-[11px]">
@@ -427,14 +473,16 @@ export default function PublicationsView({
                 {/* Readiness Checklist */}
                 <div className="mt-4 rounded-xl bg-slate-50 p-4">
                   <div className="mb-3 flex items-center justify-between text-xs font-bold">
-                    <span className="text-slate-700">Submission readiness checklist</span>
+                    <span className="text-slate-700">
+                      Submission readiness checklist
+                    </span>
                     <span className="text-blue-800">
                       {passed}/{pub.checks.length} ({pct}%)
                     </span>
                   </div>
                   <div className="space-y-2">
                     {READINESS_CHECK_LABELS.map((label, idx) => {
-                      const checked = Boolean(pub.checks[idx]);
+                      const checked = Boolean(pub.checks[idx])
                       return (
                         <label
                           key={label}
@@ -446,11 +494,17 @@ export default function PublicationsView({
                             onChange={() => toggleCheck(pub, idx)}
                             className="size-4 rounded accent-blue-700"
                           />
-                          <span className={checked ? "text-slate-400 line-through" : "text-slate-700"}>
+                          <span
+                            className={
+                              checked
+                                ? "text-slate-400 line-through"
+                                : "text-slate-700"
+                            }
+                          >
                             {label}
                           </span>
                         </label>
-                      );
+                      )
                     })}
                   </div>
                 </div>
@@ -463,16 +517,18 @@ export default function PublicationsView({
                   <select
                     value={pub.status}
                     onChange={(e) => {
-                      const nextStatus = e.target.value;
-                      const today = new Date().toISOString().slice(0, 10);
-                      const patch: UpdatePublicationPayload = { status: nextStatus };
+                      const nextStatus = e.target.value
+                      const today = new Date().toISOString().slice(0, 10)
+                      const patch: UpdatePublicationPayload = {
+                        status: nextStatus,
+                      }
                       if (nextStatus === "Submitted" && !pub.submission_date) {
-                        patch.submission_date = today;
+                        patch.submission_date = today
                       }
                       if (nextStatus === "Published" && !pub.publication_date) {
-                        patch.publication_date = today;
+                        patch.publication_date = today
                       }
-                      onUpdatePublication(pub.id, patch);
+                      onUpdatePublication(pub.id, patch)
                     }}
                     className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-600"
                   >
@@ -484,10 +540,10 @@ export default function PublicationsView({
                   </select>
                 </div>
               </div>
-            );
+            )
           })}
         </div>
       )}
     </div>
-  );
+  )
 }

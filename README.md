@@ -6,15 +6,12 @@ A full-featured, privacy-conscious web application supporting graduate researche
 
 ## Individual Role Login Credentials
 
-Each system role has its own individual login account (no role merging inside sessions):
+Only **Graduate Student** and **Faculty Adviser** accounts are active in the system:
 
 | Role | Email | Password |
 | :--- | :--- | :--- |
 | **Graduate Student** | `jhey.ebro@chmsu.edu.ph` | `Chmsu@2026` |
 | **Faculty Adviser** | `roberto.reyes@chmsu.edu.ph` | `Adviser@2026` |
-| **Graduate Program Coordinator** | `andrea.lim@chmsu.edu.ph` | `Coord@2026` |
-| **Research Administrator** | `elena.soriano@chmsu.edu.ph` | `Research@2026` |
-| **System Administrator** | `admin@chmsu.edu.ph` | `Admin@2026` |
 
 New users can also register via the **Sign up** tab on the login page (`POST /api/auth/signup`). Incorrect passwords or unregistered emails are rejected.
 

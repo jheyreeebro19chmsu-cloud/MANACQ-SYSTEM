@@ -220,6 +220,31 @@ def init_db() -> None:
         _ensure_column(conn, "publications", "review_status", "TEXT NOT NULL DEFAULT 'Not yet submitted'")
         _ensure_column(conn, "publications", "revision_status", "TEXT NOT NULL DEFAULT 'None'")
         _ensure_column(conn, "publications", "publication_date", "TEXT NOT NULL DEFAULT ''")
+        # Effectively delete any legacy non-Faculty / non-Graduate Student accounts and their child records
+        legacy_ids = [
+            row["id"]
+            for row in conn.execute(
+                "SELECT id FROM users WHERE role NOT IN ('Graduate Student', 'Faculty Adviser')"
+            ).fetchall()
+        ]
+        if legacy_ids:
+            placeholders = ",".join("?" for _ in legacy_ids)
+            for child_table in (
+                "progress_items",
+                "research_topics",
+                "publications",
+                "milestones",
+                "adviser_feedback",
+                "consultations",
+                "resources",
+                "managed_users",
+                "evaluations",
+                "reports",
+                "audit_logs",
+            ):
+                conn.execute(f"DELETE FROM {child_table} WHERE user_id IN ({placeholders})", legacy_ids)
+            conn.execute(f"DELETE FROM users WHERE id IN ({placeholders})", legacy_ids)
+        conn.execute("DELETE FROM managed_users WHERE role NOT IN ('Graduate Student', 'Faculty Adviser')")
         conn.commit()
         seeded_accounts = [
             (
@@ -237,30 +262,6 @@ def init_db() -> None:
                 "Faculty Adviser",
                 "College of Education · Graduate Faculty",
                 "Adviser@2026",
-            ),
-            (
-                "andrea.lim@chmsu.edu.ph",
-                "Dr. Andrea Lim",
-                "AL",
-                "Graduate Program Coordinator",
-                "Graduate School Office · Program Coordination",
-                "Coord@2026",
-            ),
-            (
-                "elena.soriano@chmsu.edu.ph",
-                "Dr. Elena Soriano",
-                "ES",
-                "Research Administrator",
-                "Research & Development Office",
-                "Research@2026",
-            ),
-            (
-                "admin@chmsu.edu.ph",
-                "Engr. Marco Tolentino",
-                "MT",
-                "System Administrator",
-                "MIS & ICT Services · Administration",
-                "Admin@2026",
             ),
         ]
         for acct_email, acct_name, acct_initials, acct_role, acct_prog, acct_pw in seeded_accounts:
@@ -503,9 +504,7 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
                 (user_id, "Paolo Lorenzo Navarro", "pl.navarro@chmsu.edu.ph", "Graduate Student", "Master of Public Administration", 1, 58, "Ethics Review", "Drafting"),
                 (user_id, "Angela Mae Bautista", "am.bautista@chmsu.edu.ph", "Graduate Student", "Doctor of Philosophy in Education", 1, 100, "Research Completion", "Published"),
                 (user_id, "Dr. Roberto Reyes", "roberto.reyes@chmsu.edu.ph", "Faculty Adviser", "College of Education", 1, 100, "Adviser Review", "Published"),
-                (user_id, "Dr. Andrea Lim", "andrea.lim@chmsu.edu.ph", "Graduate Program Coordinator", "Graduate School Office", 1, 100, "Research Completion", "Published"),
-                (user_id, "Dr. Elena Soriano", "elena.soriano@chmsu.edu.ph", "Research Administrator", "Research & Development Office", 1, 100, "Research Completion", "Published"),
-                (user_id, "Engr. Marco Tolentino", "sysadmin@chmsu.edu.ph", "System Administrator", "MIS & ICT Services", 1, 100, "Research Completion", "Published"),
+                (user_id, "Dr. Andrea Lim", "andrea.lim@chmsu.edu.ph", "Faculty Adviser", "Graduate Studies Faculty", 1, 100, "Adviser Review", "Published"),
             ],
         )
 
@@ -518,7 +517,6 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
             [
                 (user_id, "Graduate Student", "Master of Science in Education", 5, 5, 4, 5, 5, 5, 5, "Centralizes chapter tracking and adviser feedback in one dashboard."),
                 (user_id, "Faculty Adviser", "College of Education", 5, 4, 5, 5, 5, 5, 5, "Consultation records and revision logs reduce email back-and-forth."),
-                (user_id, "Graduate Program Coordinator", "Graduate School Office", 5, 5, 4, 4, 5, 5, 5, "Program-level completion charts are helpful for accreditation reviews."),
             ],
         )
 

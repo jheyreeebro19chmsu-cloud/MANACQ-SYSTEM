@@ -1,14 +1,21 @@
-import { useState, type FormEvent } from "react";
-import type { CreateResourcePayload, ResourceItem, UpdateResourcePayload } from "../api/grpmis";
-import { RESOURCE_CATEGORIES } from "../store/localStore";
-import { Icon, Modal } from "./Icons";
+import { useState, type FormEvent } from "react"
+import type {
+  CreateResourcePayload,
+  ResourceItem,
+  UpdateResourcePayload,
+} from "../api/grpmis"
+import { RESOURCE_CATEGORIES } from "../store/localStore"
+import { Icon, Modal } from "./Icons"
 
 interface ResourcesViewProps {
-  resources: ResourceItem[];
-  canManage: boolean;
-  onCreateResource: (payload: CreateResourcePayload) => Promise<void>;
-  onUpdateResource: (id: number, payload: UpdateResourcePayload) => Promise<void>;
-  onDeleteResource: (id: number) => Promise<void>;
+  resources: ResourceItem[]
+  canManage: boolean
+  onCreateResource: (payload: CreateResourcePayload) => Promise<void>
+  onUpdateResource: (
+    id: number,
+    payload: UpdateResourcePayload,
+  ) => Promise<void>
+  onDeleteResource: (id: number) => Promise<void>
 }
 
 function downloadResourceFile(res: ResourceItem) {
@@ -20,16 +27,19 @@ function downloadResourceFile(res: ResourceItem) {
     "",
     "---",
     res.content_preview || "Institutional document template.",
-  ].join("\n");
-  const blob = new Blob([body], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${res.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 42)}.md`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  ].join("\n")
+  const blob = new Blob([body], { type: "text/markdown;charset=utf-8" })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `${res.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 42)}.md`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 export default function ResourcesView({
@@ -39,70 +49,72 @@ export default function ResourcesView({
   onUpdateResource,
   onDeleteResource,
 }: ResourcesViewProps) {
-  const [categoryFilter, setCategoryFilter] = useState("All");
-  const [query, setQuery] = useState("");
-  const [previewItem, setPreviewItem] = useState<ResourceItem | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState("All")
+  const [query, setQuery] = useState("")
+  const [previewItem, setPreviewItem] = useState<ResourceItem | null>(null)
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
 
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState(RESOURCE_CATEGORIES[0]);
-  const [fileType, setFileType] = useState("PDF / DOCX");
-  const [version, setVersion] = useState("v2026.1");
-  const [description, setDescription] = useState("");
-  const [contentPreview, setContentPreview] = useState("");
+  const [title, setTitle] = useState("")
+  const [category, setCategory] = useState(RESOURCE_CATEGORIES[0])
+  const [fileType, setFileType] = useState("PDF / DOCX")
+  const [version, setVersion] = useState("v2026.1")
+  const [description, setDescription] = useState("")
+  const [contentPreview, setContentPreview] = useState("")
 
   const filtered = resources.filter((item) => {
-    const matchesCategory = categoryFilter === "All" || item.category === categoryFilter;
-    const q = query.trim().toLowerCase();
+    const matchesCategory =
+      categoryFilter === "All" || item.category === categoryFilter
+    const q = query.trim().toLowerCase()
     const matchesQuery =
       !q ||
       item.title.toLowerCase().includes(q) ||
       item.description.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q);
-    return matchesCategory && matchesQuery;
-  });
+      item.category.toLowerCase().includes(q)
+    return matchesCategory && matchesQuery
+  })
 
   const resetForm = () => {
-    setEditingId(null);
-    setTitle("");
-    setCategory(RESOURCE_CATEGORIES[0]);
-    setFileType("PDF / DOCX");
-    setVersion("v2026.1");
-    setDescription("");
-    setContentPreview("");
-    setShowForm(false);
-  };
+    setEditingId(null)
+    setTitle("")
+    setCategory(RESOURCE_CATEGORIES[0])
+    setFileType("PDF / DOCX")
+    setVersion("v2026.1")
+    setDescription("")
+    setContentPreview("")
+    setShowForm(false)
+  }
 
   const openEdit = (res: ResourceItem) => {
-    setEditingId(res.id);
-    setTitle(res.title);
-    setCategory(res.category);
-    setFileType(res.file_type);
-    setVersion(res.version);
-    setDescription(res.description);
-    setContentPreview(res.content_preview);
-    setShowForm(true);
-  };
+    setEditingId(res.id)
+    setTitle(res.title)
+    setCategory(res.category)
+    setFileType(res.file_type)
+    setVersion(res.version)
+    setDescription(res.description)
+    setContentPreview(res.content_preview)
+    setShowForm(true)
+  }
 
   const submitForm = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!title.trim()) return;
+    event.preventDefault()
+    if (!title.trim()) return
     const payload: CreateResourcePayload = {
       title: title.trim(),
       category,
       file_type: fileType.trim() || "PDF Guide",
       description: description.trim() || "Institutional research resource.",
       version: version.trim() || "v2026.1",
-      content_preview: contentPreview.trim() || `# ${title.trim()}\n${description.trim()}`,
-    };
-    if (editingId !== null) {
-      await onUpdateResource(editingId, payload);
-    } else {
-      await onCreateResource(payload);
+      content_preview:
+        contentPreview.trim() || `# ${title.trim()}\n${description.trim()}`,
     }
-    resetForm();
-  };
+    if (editingId !== null) {
+      await onUpdateResource(editingId, payload)
+    } else {
+      await onCreateResource(payload)
+    }
+    resetForm()
+  }
 
   return (
     <div className="space-y-6">
@@ -123,13 +135,20 @@ export default function ResourcesView({
         <button
           type="button"
           onClick={() => {
-            if (showForm) resetForm();
-            else setShowForm(true);
+            if (showForm) resetForm()
+            else setShowForm(true)
           }}
           className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-900"
         >
-          <Icon name={showForm ? "close" : "plus"} className="size-4 text-amber-300" />
-          {showForm ? "Cancel" : canManage ? "Publish resource" : "Add resource entry"}
+          <Icon
+            name={showForm ? "close" : "plus"}
+            className="size-4 text-amber-300"
+          />
+          {showForm
+            ? "Cancel"
+            : canManage
+              ? "Publish resource"
+              : "Add resource entry"}
         </button>
       </div>
 
@@ -158,11 +177,15 @@ export default function ResourcesView({
           className="rounded-2xl border border-blue-200 bg-white p-6 shadow-md"
         >
           <div className="font-display text-lg font-extrabold text-slate-950">
-            {editingId !== null ? "Edit Research Resource" : "Add Research Resource to Repository"}
+            {editingId !== null
+              ? "Edit Research Resource"
+              : "Add Research Resource to Repository"}
           </div>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Resource title *</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Resource title *
+              </span>
               <input
                 required
                 value={title}
@@ -172,7 +195,9 @@ export default function ResourcesView({
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Category</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Category
+              </span>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -187,7 +212,9 @@ export default function ResourcesView({
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Format</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Format
+                </span>
                 <input
                   value={fileType}
                   onChange={(e) => setFileType(e.target.value)}
@@ -195,7 +222,9 @@ export default function ResourcesView({
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Version</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Version
+                </span>
                 <input
                   value={version}
                   onChange={(e) => setVersion(e.target.value)}
@@ -204,7 +233,9 @@ export default function ResourcesView({
               </label>
             </div>
             <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Summary description</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Summary description
+              </span>
               <input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -285,7 +316,9 @@ export default function ResourcesView({
               <h3 className="mt-3 font-display text-base font-extrabold text-slate-950">
                 {res.title}
               </h3>
-              <p className="mt-1.5 text-xs leading-5 text-slate-500">{res.description}</p>
+              <p className="mt-1.5 text-xs leading-5 text-slate-500">
+                {res.description}
+              </p>
 
               <div className="mt-4 flex items-center justify-between text-[11px] text-slate-400">
                 <span>Version {res.version}</span>
@@ -322,7 +355,9 @@ export default function ResourcesView({
           description={`${previewItem.category} · ${previewItem.file_type} · ${previewItem.version}`}
           onClose={() => setPreviewItem(null)}
         >
-          <p className="text-xs leading-5 text-slate-600">{previewItem.description}</p>
+          <p className="text-xs leading-5 text-slate-600">
+            {previewItem.description}
+          </p>
           <pre className="mt-4 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-slate-200 bg-slate-50 p-4 font-sans text-xs leading-6 text-slate-800">
             {previewItem.content_preview}
           </pre>
@@ -339,5 +374,5 @@ export default function ResourcesView({
         </Modal>
       )}
     </div>
-  );
+  )
 }

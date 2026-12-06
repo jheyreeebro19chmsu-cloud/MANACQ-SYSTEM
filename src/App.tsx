@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react"
 import {
   ApiError,
   getStoredToken,
@@ -22,17 +22,17 @@ import {
   type UpdatePublicationPayload,
   type UpdateResourcePayload,
   type UpdateTopicPayload,
-} from "./api/grpmis";
-import AccessManagementView from "./components/AccessManagementView";
-import AdminDashboardView from "./components/AdminDashboardView";
-import CollaborationView from "./components/CollaborationView";
-import { Action, Icon, Modal, type IconName } from "./components/Icons";
-import MilestonesView from "./components/MilestonesView";
-import PublicationsView from "./components/PublicationsView";
-import ReportsView from "./components/ReportsView";
-import ResearchView from "./components/ResearchView";
-import ResourcesView from "./components/ResourcesView";
-import SystemFunctionsView from "./components/SystemFunctionsView";
+} from "./api/grpmis"
+import AccessManagementView from "./components/AccessManagementView"
+import AdminDashboardView from "./components/AdminDashboardView"
+import CollaborationView from "./components/CollaborationView"
+import { Action, Icon, Modal, type IconName } from "./components/Icons"
+import MilestonesView from "./components/MilestonesView"
+import PublicationsView from "./components/PublicationsView"
+import ReportsView from "./components/ReportsView"
+import ResearchView from "./components/ResearchView"
+import ResourcesView from "./components/ResourcesView"
+import SystemFunctionsView from "./components/SystemFunctionsView"
 import {
   appendAuditLog,
   authenticateLocalAccount,
@@ -51,157 +51,186 @@ import {
   resetLocalState,
   saveLocalState,
   type AuditEntry,
-} from "./store/localStore";
+} from "./store/localStore"
 
 const navItems: {
-  label: string;
-  icon: IconName;
-  subtitle: string;
-  requiresAdmin?: boolean;
-  requiresUserManager?: boolean;
+  label: string
+  icon: IconName
+  subtitle: string
+  section: "Overview" | "Research & Publication" | "Support & Resources" | "Administration"
+  requiresAdmin?: boolean
+  requiresUserManager?: boolean
 }[] = [
   {
     label: "Dashboard",
     icon: "grid",
-    subtitle: "Centralized view of your research title, current stage, milestones, pending tasks, feedback, and publication status.",
+    section: "Overview",
+    subtitle:
+      "Centralized view of your research title, current stage, milestones, pending tasks, feedback, and publication status.",
   },
   {
     label: "My Research",
     icon: "research",
-    subtitle: "Track proposal, adviser review, ethics review, data collection, analysis, manuscript preparation, and completion.",
+    section: "Research & Publication",
+    subtitle:
+      "Track proposal, adviser review, ethics review, data collection, analysis, manuscript preparation, and completion.",
   },
   {
     label: "Publications",
     icon: "publication",
-    subtitle: "Organize manuscripts, target journals, submission/review/revision dates, acceptance status, and publication checklists.",
+    section: "Research & Publication",
+    subtitle:
+      "Organize manuscripts, target journals, submission/review/revision dates, acceptance status, and publication checklists.",
   },
   {
     label: "Milestones",
     icon: "milestone",
-    subtitle: "Schedule and track defense dates, chapter deadlines, ethics requirements, and research milestones.",
+    section: "Research & Publication",
+    subtitle:
+      "Schedule and track defense dates, chapter deadlines, ethics requirements, and research milestones.",
   },
   {
     label: "Adviser Collaboration",
     icon: "people",
-    subtitle: "Manage adviser assignment, consultation records, adviser feedback, and follow-up activities.",
+    section: "Support & Resources",
+    subtitle:
+      "Manage adviser assignment, consultation records, adviser feedback, and follow-up activities.",
   },
   {
     label: "Resource Repository",
     icon: "folder",
-    subtitle: "Access research guidelines, templates, publication standards, institutional policies, REC forms, and learning materials.",
+    section: "Support & Resources",
+    subtitle:
+      "Access research guidelines, templates, publication standards, institutional policies, REC forms, and learning materials.",
   },
   {
     label: "Reports",
     icon: "report",
-    subtitle: "Generate timestamped institutional progress snapshots and export Markdown or CSV.",
+    section: "Support & Resources",
+    subtitle:
+      "Generate timestamped institutional progress snapshots and export Markdown or CSV.",
   },
   {
     label: "Admin Dashboard",
     icon: "sliders",
-    subtitle: "Consolidated cohort monitoring, program-level completion statistics, student research status, and pilot evaluation.",
+    section: "Administration",
+    subtitle:
+      "Consolidated cohort monitoring, program-level completion statistics, student research status, and pilot evaluation.",
     requiresAdmin: true,
   },
   {
     label: "Access Management",
     icon: "lock",
-    subtitle: "Manage institutional user accounts and role-based permissions across the platform.",
+    section: "Administration",
+    subtitle:
+      "Manage institutional user accounts and role-based permissions across the platform.",
     requiresUserManager: true,
   },
   {
     label: "System Functions",
     icon: "shield",
-    subtitle: "Explore all operational GRPMIS modules, view the live audit log, and back up or restore workspace data.",
+    section: "Administration",
+    subtitle:
+      "Explore all operational GRPMIS modules, view the live audit log, and back up or restore workspace data.",
   },
-];
+]
 
 const SIGNUP_ROLES: SystemRole[] = [
   "Graduate Student",
   "Faculty Adviser",
-  "Graduate Program Coordinator",
-  "Research Administrator",
-];
+]
 
 function LoginView({
   onLogin,
   onSignup,
 }: {
-  onLogin: (email: string, password: string) => Promise<void>;
-  onSignup: (payload: SignupPayload) => Promise<void>;
+  onLogin: (email: string, password: string) => Promise<void>
+  onSignup: (payload: SignupPayload) => Promise<void>
 }) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("jhey.ebro@chmsu.edu.ph");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState<SystemRole>("Graduate Student");
-  const [program, setProgram] = useState("Master of Science in Education · Thesis Track");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [mode, setMode] = useState<"login" | "signup">("login")
+  const [fullName, setFullName] = useState("")
+  const [email, setEmail] = useState("jhey.ebro@chmsu.edu.ph")
+  const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [role, setRole] = useState<SystemRole>("Graduate Student")
+  const [program, setProgram] = useState(
+    "Master of Science in Education · Thesis Track",
+  )
+  const [error, setError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const [showAccounts, setShowAccounts] = useState(false)
 
   const switchMode = (next: "login" | "signup") => {
-    setMode(next);
-    setError("");
+    setMode(next)
+    setError("")
     if (next === "signup") {
-      setEmail("");
-      setPassword("");
-      setConfirmPassword("");
+      setEmail("")
+      setPassword("")
+      setConfirmPassword("")
     }
-  };
+  }
 
   const fillAccount = (acctEmail: string, acctPassword: string) => {
-    setMode("login");
-    setEmail(acctEmail);
-    setPassword(acctPassword);
-    setError("");
-  };
+    setMode("login")
+    setEmail(acctEmail)
+    setPassword(acctPassword)
+    setError("")
+  }
 
   const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError("");
+    event.preventDefault()
+    setError("")
 
     if (mode === "login") {
       if (!email.trim() || !password) {
-        setError("Enter your institutional email address and password.");
-        return;
+        setError("Enter your institutional email address and password.")
+        return
       }
-      setSubmitting(true);
+      setSubmitting(true)
       try {
-        await onLogin(email.trim(), password);
+        await onLogin(email.trim(), password)
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Invalid institutional email or password.");
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Invalid institutional email or password.",
+        )
       } finally {
-        setSubmitting(false);
+        setSubmitting(false)
       }
-      return;
+      return
     }
 
     if (!fullName.trim() || !email.trim() || !password) {
-      setError("Complete all required registration fields.");
-      return;
+      setError("Complete all required registration fields.")
+      return
     }
     if (password.length < 6) {
-      setError("Password must be at least 6 characters long.");
-      return;
+      setError("Password must be at least 6 characters long.")
+      return
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
+      setError("Passwords do not match.")
+      return
     }
-    setSubmitting(true);
+    setSubmitting(true)
     try {
       await onSignup({
         full_name: fullName.trim(),
         email: email.trim(),
         password,
         role,
-        program: program.trim() || "Master of Science in Education · Thesis Track",
-      });
+        program:
+          program.trim() || "Master of Science in Education · Thesis Track",
+      })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to register account.");
+      setError(
+        err instanceof Error ? err.message : "Unable to register account.",
+      )
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
-  };
+  }
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900">
@@ -213,10 +242,14 @@ function LoginView({
         <section className="hidden max-w-xl lg:block">
           <div className="mb-10 flex items-center gap-4">
             <div className="logo-mark relative flex size-14 items-center justify-center overflow-hidden rounded-2xl bg-blue-950 text-white shadow-xl shadow-blue-950/20">
-              <span className="relative z-10 font-display text-xl font-extrabold tracking-tight">GR</span>
+              <span className="relative z-10 font-display text-xl font-extrabold tracking-tight">
+                GR
+              </span>
             </div>
             <div>
-              <div className="font-display text-2xl font-extrabold tracking-tight text-blue-950">GRPMIS</div>
+              <div className="font-display text-2xl font-extrabold tracking-tight text-blue-950">
+                GRPMIS
+              </div>
               <div className="mt-1 text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
                 Graduate Research System
               </div>
@@ -228,10 +261,13 @@ function LoginView({
             CHMSU institutional access
           </div>
           <div className="mt-6 font-display text-4xl font-extrabold leading-tight tracking-tight text-slate-950 xl:text-5xl">
-            Research progress, publication readiness, and mentorship in one centralized workspace.
+            Research progress, publication readiness, and mentorship in one
+            centralized workspace.
           </div>
           <div className="mt-5 max-w-lg text-base leading-7 text-slate-500">
-            A role-based information system supporting graduate students, faculty advisers, program coordinators, and research administrators at Carlos Hilado Memorial State University.
+            A role-based information system supporting graduate students,
+            faculty advisers, program coordinators, and research administrators
+            at Carlos Hilado Memorial State University.
           </div>
 
           <div className="mt-10 grid grid-cols-2 gap-4">
@@ -239,18 +275,24 @@ function LoginView({
               <div className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
                 <Icon name="research" />
               </div>
-              <div className="mt-4 text-sm font-bold text-slate-800">Progress & Resource Hub</div>
+              <div className="mt-4 text-sm font-bold text-slate-800">
+                Progress & Resource Hub
+              </div>
               <div className="mt-1 text-xs leading-5 text-slate-500">
-                Track ethics, data collection, milestones, templates, and REC forms.
+                Track ethics, data collection, milestones, templates, and REC
+                forms.
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white/80 p-5 shadow-sm backdrop-blur">
               <div className="flex size-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
                 <Icon name="publication" />
               </div>
-              <div className="mt-4 text-sm font-bold text-slate-800">Publication & Admin Tools</div>
+              <div className="mt-4 text-sm font-bold text-slate-800">
+                Publication & Admin Tools
+              </div>
               <div className="mt-1 text-xs leading-5 text-slate-500">
-                Monitor journal submissions, consultations, and program-level reports.
+                Monitor journal submissions, consultations, and program-level
+                reports.
               </div>
             </div>
           </div>
@@ -259,10 +301,14 @@ function LoginView({
         <section className="mx-auto w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <div className="logo-mark relative flex size-11 items-center justify-center overflow-hidden rounded-xl bg-blue-950 text-white shadow-lg shadow-blue-950/20">
-              <span className="relative z-10 font-display text-lg font-extrabold">GR</span>
+              <span className="relative z-10 font-display text-lg font-extrabold">
+                GR
+              </span>
             </div>
             <div>
-              <div className="font-display text-lg font-extrabold leading-none text-blue-950">GRPMIS</div>
+              <div className="font-display text-lg font-extrabold leading-none text-blue-950">
+                GRPMIS
+              </div>
               <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
                 Graduate Research System
               </div>
@@ -313,7 +359,9 @@ function LoginView({
               {mode === "signup" && (
                 <>
                   <label className="block">
-                    <span className="mb-1.5 block text-xs font-bold text-slate-700">Full name *</span>
+                    <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                      Full name *
+                    </span>
                     <input
                       type="text"
                       value={fullName}
@@ -324,10 +372,14 @@ function LoginView({
                   </label>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <label className="block">
-                      <span className="mb-1.5 block text-xs font-bold text-slate-700">Role</span>
+                      <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                        Role
+                      </span>
                       <select
                         value={role}
-                        onChange={(event) => setRole(event.target.value as SystemRole)}
+                        onChange={(event) =>
+                          setRole(event.target.value as SystemRole)
+                        }
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
                       >
                         {SIGNUP_ROLES.map((r) => (
@@ -338,7 +390,9 @@ function LoginView({
                       </select>
                     </label>
                     <label className="block">
-                      <span className="mb-1.5 block text-xs font-bold text-slate-700">Program / Unit</span>
+                      <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                        Program / Unit
+                      </span>
                       <input
                         type="text"
                         value={program}
@@ -365,14 +419,22 @@ function LoginView({
               </label>
 
               <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-slate-700">Password *</span>
+                <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Password *
+                </span>
                 <input
                   type="password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-4 focus:ring-blue-100"
-                  placeholder={mode === "login" ? "Enter your password" : "Minimum 6 characters"}
+                  placeholder={
+                    mode === "login"
+                      ? "Enter your password"
+                      : "Minimum 6 characters"
+                  }
                 />
               </label>
 
@@ -418,31 +480,53 @@ function LoginView({
             </form>
 
             {mode === "login" && (
-              <div className="mt-5 rounded-2xl border border-blue-100 bg-blue-50/70 p-3.5">
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-900">
-                  Registered System Credentials (Click to fill)
-                </div>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {DEFAULT_ACCOUNTS.map((acct) => (
-                    <button
-                      key={acct.email}
-                      type="button"
-                      onClick={() => fillAccount(acct.email, acct.password)}
-                      className="cursor-pointer rounded-xl border border-blue-200 bg-white px-3 py-2 text-left transition hover:border-blue-400 hover:bg-blue-50"
-                    >
-                      <div className="text-[11px] font-extrabold text-blue-950">{acct.role}</div>
-                      <div className="truncate text-[10px] font-medium text-slate-600">{acct.email}</div>
-                      <div className="text-[10px] font-bold text-amber-700">Pass: {acct.password}</div>
-                    </button>
-                  ))}
-                </div>
+              <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/90 p-3.5">
+                <button
+                  type="button"
+                  onClick={() => setShowAccounts((v) => !v)}
+                  className="flex w-full cursor-pointer items-center justify-between text-left"
+                >
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-950">
+                    Institutional Test Accounts ({DEFAULT_ACCOUNTS.length}{" "}
+                    Roles)
+                  </span>
+                  <span className="text-xs font-bold text-blue-700">
+                    {showAccounts ? "Hide" : "Show"}
+                  </span>
+                </button>
+                {showAccounts && (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {DEFAULT_ACCOUNTS.map((acct) => (
+                      <button
+                        key={acct.email}
+                        type="button"
+                        onClick={() => fillAccount(acct.email, acct.password)}
+                        className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-blue-400 hover:bg-blue-50/60"
+                      >
+                        <div className="text-[11px] font-extrabold text-blue-950">
+                          {acct.role}
+                        </div>
+                        <div className="truncate text-[10px] font-medium text-slate-600">
+                          {acct.email}
+                        </div>
+                        <div className="text-[10px] font-bold text-amber-700">
+                          Pass: {acct.password}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
             <div className="mt-4 flex items-start gap-3 rounded-xl bg-slate-50 p-3.5">
-              <Icon name="shield" className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+              <Icon
+                name="shield"
+                className="mt-0.5 size-4 shrink-0 text-emerald-700"
+              />
               <div className="text-[11px] leading-5 text-slate-500">
-                Access is governed by verified credentials and role-based security controls. Incorrect passwords are rejected.
+                Access is governed by verified credentials and role-based
+                security controls. Incorrect passwords are rejected.
               </div>
             </div>
           </div>
@@ -454,72 +538,72 @@ function LoginView({
         </section>
       </div>
     </main>
-  );
+  )
 }
 
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [backendConnected, setBackendConnected] = useState(false);
-  const [state, setState] = useState<DashboardState>(() => createSeedState());
-  const [activeNav, setActiveNav] = useState("Dashboard");
-  const [period, setPeriod] = useState("This semester");
-  const [notice, setNotice] = useState("");
-  const [mobileNav, setMobileNav] = useState(false);
-  const [activePanel, setActivePanel] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [reminderFilter, setReminderFilter] = useState("All");
-  const [auditLog, setAuditLog] = useState<AuditEntry[]>(() => loadAuditLog());
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [backendConnected, setBackendConnected] = useState(false)
+  const [state, setState] = useState<DashboardState>(() => createSeedState())
+  const [activeNav, setActiveNav] = useState("Dashboard")
+  const [period, setPeriod] = useState("This semester")
+  const [notice, setNotice] = useState("")
+  const [mobileNav, setMobileNav] = useState(false)
+  const [activePanel, setActivePanel] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [reminderFilter, setReminderFilter] = useState("All")
+  const [auditLog, setAuditLog] = useState<AuditEntry[]>(() => loadAuditLog())
 
-  const [draftName, setDraftName] = useState("");
-  const [draftProgram, setDraftProgram] = useState("");
+  const [draftName, setDraftName] = useState("")
+  const [draftProgram, setDraftProgram] = useState("")
 
   const syncState = (next: DashboardState, persistLocal = true) => {
-    const recalculated = recalcMetrics(next);
-    setState(recalculated);
-    if (persistLocal) saveLocalState(recalculated);
-  };
+    const recalculated = recalcMetrics(next)
+    setState(recalculated)
+    if (persistLocal) saveLocalState(recalculated)
+  }
 
   useEffect(() => {
-    const token = getStoredToken();
+    const token = getStoredToken()
     if (token) {
       grpmisApi
         .fetchDashboard()
         .then((data) => {
-          setState(data);
-          setBackendConnected(true);
-          setIsAuthenticated(true);
+          setState(data)
+          setBackendConnected(true)
+          setIsAuthenticated(true)
         })
         .catch(() => {
-          setStoredToken(null);
-        });
-      return;
+          setStoredToken(null)
+        })
+      return
     }
-    const localEmail = getLocalSessionEmail();
+    const localEmail = getLocalSessionEmail()
     if (localEmail) {
-      const local = loadLocalState(localEmail);
-      setState(local);
-      setIsAuthenticated(true);
+      const local = loadLocalState(localEmail)
+      setState(local)
+      setIsAuthenticated(true)
     }
-  }, []);
+  }, [])
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) return
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setActivePanel((current) => (current === "search" ? null : "search"));
+        event.preventDefault()
+        setActivePanel((current) => (current === "search" ? null : "search"))
       } else if (event.key === "Escape") {
-        setActivePanel(null);
+        setActivePanel(null)
       }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isAuthenticated]);
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [isAuthenticated])
 
   const flash = (message: string) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 2800);
-  };
+    setNotice(message)
+    window.setTimeout(() => setNotice(""), 2800)
+  }
 
   const runMutation = async (
     apiCall: () => Promise<DashboardState>,
@@ -529,117 +613,155 @@ export default function App() {
   ) => {
     if (backendConnected) {
       try {
-        const updated = await apiCall();
-        setState(updated);
-        saveLocalState(updated);
-        setAuditLog(appendAuditLog(successMessage, moduleName));
-        flash(successMessage);
-        return;
+        const updated = await apiCall()
+        setState(updated)
+        saveLocalState(updated)
+        setAuditLog(appendAuditLog(successMessage, moduleName))
+        flash(successMessage)
+        return
       } catch {
         // Fall back seamlessly to local persistence
       }
     }
     setState((prev) => {
-      const next = recalcMetrics(localFallback(prev));
-      saveLocalState(next);
-      return next;
-    });
-    setAuditLog(appendAuditLog(successMessage, moduleName));
-    flash(successMessage);
-  };
+      const next = recalcMetrics(localFallback(prev))
+      saveLocalState(next)
+      return next
+    })
+    setAuditLog(appendAuditLog(successMessage, moduleName))
+    flash(successMessage)
+  }
 
   const handleLogin = async (email: string, password: string) => {
     try {
-      const res = await grpmisApi.login(email, password);
-      setStoredToken(res.token);
-      const dashboard = await grpmisApi.fetchDashboard();
-      setState(dashboard);
-      saveLocalState(dashboard);
-      setBackendConnected(true);
-      setActiveNav("Dashboard");
-      setIsAuthenticated(true);
-      setAuditLog(appendAuditLog(`Signed in as ${dashboard.user.role} (${dashboard.user.email})`, "Security"));
-      flash(`Signed in as ${dashboard.user.full_name} (${dashboard.user.role})`);
+      const res = await grpmisApi.login(email, password)
+      setStoredToken(res.token)
+      const dashboard = await grpmisApi.fetchDashboard()
+      setState(dashboard)
+      saveLocalState(dashboard)
+      setBackendConnected(true)
+      setActiveNav("Dashboard")
+      setIsAuthenticated(true)
+      setAuditLog(
+        appendAuditLog(
+          `Signed in as ${dashboard.user.role} (${dashboard.user.email})`,
+          "Security",
+        ),
+      )
+      flash(`Signed in as ${dashboard.user.full_name} (${dashboard.user.role})`)
     } catch (err) {
       // Never bypass 4xx credential rejections from the backend
-      if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 404) {
-        throw err;
+      if (
+        err instanceof ApiError &&
+        err.status >= 400 &&
+        err.status < 500 &&
+        err.status !== 404
+      ) {
+        throw err
       }
       // Backend offline/unavailable: strictly verify against local accounts store
-      const account = authenticateLocalAccount(email, password);
-      setBackendConnected(false);
+      const account = authenticateLocalAccount(email, password)
+      setBackendConnected(false)
       const local = loadLocalState(account.email, {
         full_name: account.full_name,
         role: account.role,
         program: account.program,
-      });
-      setState(local);
-      setActiveNav("Dashboard");
-      setIsAuthenticated(true);
-      setAuditLog(appendAuditLog(`Signed in locally as ${local.user.role} (${local.user.email})`, "Security"));
-      flash(`Signed in as ${local.user.full_name} (${local.user.role})`);
+      })
+      setState(local)
+      setActiveNav("Dashboard")
+      setIsAuthenticated(true)
+      setAuditLog(
+        appendAuditLog(
+          `Signed in locally as ${local.user.role} (${local.user.email})`,
+          "Security",
+        ),
+      )
+      flash(`Signed in as ${local.user.full_name} (${local.user.role})`)
     }
-  };
+  }
 
   const handleSignup = async (payload: SignupPayload) => {
     try {
-      const res = await grpmisApi.signup(payload);
-      setStoredToken(res.token);
-      const dashboard = await grpmisApi.fetchDashboard();
-      setState(dashboard);
-      saveLocalState(dashboard);
-      setBackendConnected(true);
-      setActiveNav("Dashboard");
-      setIsAuthenticated(true);
-      setAuditLog(appendAuditLog(`Registered new account (${dashboard.user.email})`, "Security"));
-      flash(`Account created! Welcome, ${dashboard.user.full_name}`);
+      const res = await grpmisApi.signup(payload)
+      setStoredToken(res.token)
+      const dashboard = await grpmisApi.fetchDashboard()
+      setState(dashboard)
+      saveLocalState(dashboard)
+      setBackendConnected(true)
+      setActiveNav("Dashboard")
+      setIsAuthenticated(true)
+      setAuditLog(
+        appendAuditLog(
+          `Registered new account (${dashboard.user.email})`,
+          "Security",
+        ),
+      )
+      flash(`Account created! Welcome, ${dashboard.user.full_name}`)
     } catch (err) {
-      if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 404) {
-        throw err;
+      if (
+        err instanceof ApiError &&
+        err.status >= 400 &&
+        err.status < 500 &&
+        err.status !== 404
+      ) {
+        throw err
       }
-      const account = registerLocalAccount(payload);
-      setBackendConnected(false);
+      const account = registerLocalAccount(payload)
+      setBackendConnected(false)
       const local = loadLocalState(account.email, {
         full_name: account.full_name,
         role: account.role,
         program: account.program,
-      });
-      setState(local);
-      setActiveNav("Dashboard");
-      setIsAuthenticated(true);
-      setAuditLog(appendAuditLog(`Registered new account (${local.user.email})`, "Security"));
-      flash(`Account created! Welcome, ${local.user.full_name}`);
+      })
+      setState(local)
+      setActiveNav("Dashboard")
+      setIsAuthenticated(true)
+      setAuditLog(
+        appendAuditLog(
+          `Registered new account (${local.user.email})`,
+          "Security",
+        ),
+      )
+      flash(`Account created! Welcome, ${local.user.full_name}`)
     }
-  };
+  }
 
   // --- CRUD Handlers ---
 
-  const handleRecordProgress = async (label: string, increase: number, progressItemId?: number) => {
+  const handleRecordProgress = async (
+    label: string,
+    increase: number,
+    progressItemId?: number,
+  ) => {
     await runMutation(
       () => grpmisApi.recordProgress(label, increase, progressItemId),
       (prev) => {
-        const items = [...prev.progress_items];
+        const items = [...prev.progress_items]
         const idx =
           progressItemId !== undefined
             ? items.findIndex((i) => i.id === progressItemId)
-            : items.findIndex((i) => i.value < 100);
-        const targetIdx = idx >= 0 ? idx : items.length - 1;
+            : items.findIndex((i) => i.value < 100)
+        const targetIdx = idx >= 0 ? idx : items.length - 1
         if (targetIdx >= 0) {
-          const nextVal = Math.min(100, items[targetIdx].value + increase);
+          const nextVal = Math.min(100, items[targetIdx].value + increase)
           items[targetIdx] = {
             ...items[targetIdx],
             value: nextVal,
             status: nextVal === 100 ? "Complete" : "In progress",
-          };
+          }
         }
-        return { ...prev, progress_items: items };
+        return { ...prev, progress_items: items }
       },
       `${label} (+${increase}%) recorded`,
-    );
-    setActivePanel(null);
-  };
+    )
+    setActivePanel(null)
+  }
 
-  const handleCreateStage = async (payload: { label: string; value: number; tone: string }) => {
+  const handleCreateStage = async (payload: {
+    label: string
+    value: number
+    tone: string
+  }) => {
     await runMutation(
       () => grpmisApi.createProgressItem(payload),
       (prev) => ({
@@ -650,14 +772,19 @@ export default function App() {
             id: nextId(prev.progress_items),
             label: payload.label,
             value: payload.value,
-            status: payload.value === 100 ? "Complete" : payload.value === 0 ? "Not started" : "In progress",
+            status:
+              payload.value === 100
+                ? "Complete"
+                : payload.value === 0
+                  ? "Not started"
+                  : "In progress",
             tone: payload.tone,
           },
         ],
       }),
       `Added stage "${payload.label}"`,
-    );
-  };
+    )
+  }
 
   const handleUpdateStage = async (
     id: number,
@@ -668,20 +795,25 @@ export default function App() {
       (prev) => ({
         ...prev,
         progress_items: prev.progress_items.map((item) => {
-          if (item.id !== id) return item;
-          const nextVal = payload.value ?? item.value;
+          if (item.id !== id) return item
+          const nextVal = payload.value ?? item.value
           return {
             ...item,
             label: payload.label ?? item.label,
             tone: payload.tone ?? item.tone,
             value: nextVal,
-            status: nextVal === 100 ? "Complete" : nextVal === 0 ? "Not started" : "In progress",
-          };
+            status:
+              nextVal === 100
+                ? "Complete"
+                : nextVal === 0
+                  ? "Not started"
+                  : "In progress",
+          }
         }),
       }),
       "Stage progress updated",
-    );
-  };
+    )
+  }
 
   const handleDeleteStage = async (id: number) => {
     await runMutation(
@@ -691,8 +823,8 @@ export default function App() {
         progress_items: prev.progress_items.filter((item) => item.id !== id),
       }),
       "Stage removed",
-    );
-  };
+    )
+  }
 
   const handleCreateTopic = async (payload: CreateTopicPayload) => {
     await runMutation(
@@ -709,8 +841,8 @@ export default function App() {
         ],
       }),
       "Research topic registered",
-    );
-  };
+    )
+  }
 
   const handleUpdateTopic = async (id: number, payload: UpdateTopicPayload) => {
     await runMutation(
@@ -722,38 +854,49 @@ export default function App() {
             ? {
                 ...topic,
                 ...payload,
-                updated_at: new Date().toISOString().slice(0, 16).replace("T", " "),
+                updated_at: new Date()
+                  .toISOString()
+                  .slice(0, 16)
+                  .replace("T", " "),
               }
             : topic,
         ),
       }),
       "Research topic updated",
-    );
-  };
+    )
+  }
 
   const handleDeleteTopic = async (id: number) => {
     await runMutation(
       () => grpmisApi.deleteTopic(id),
       (prev) => ({
         ...prev,
-        research_topics: prev.research_topics.filter((topic) => topic.id !== id),
+        research_topics: prev.research_topics.filter(
+          (topic) => topic.id !== id,
+        ),
       }),
       "Research topic deleted",
-    );
-  };
+    )
+  }
 
   const handleCreatePublication = async (payload: CreatePublicationPayload) => {
     await runMutation(
       () => grpmisApi.createPublication(payload),
       (prev) => ({
         ...prev,
-        publications: [{ id: nextId(prev.publications), ...payload }, ...prev.publications],
+        publications: [
+          { id: nextId(prev.publications), ...payload },
+          ...prev.publications,
+        ],
       }),
       "Manuscript registered",
-    );
-  };
+    )
+  }
 
-  const handleUpdatePublication = async (id: number, payload: UpdatePublicationPayload) => {
+  const handleUpdatePublication = async (
+    id: number,
+    payload: UpdatePublicationPayload,
+  ) => {
     await runMutation(
       () => grpmisApi.updatePublication(id, payload),
       (prev) => ({
@@ -763,8 +906,8 @@ export default function App() {
         ),
       }),
       "Publication record updated",
-    );
-  };
+    )
+  }
 
   const handleDeletePublication = async (id: number) => {
     await runMutation(
@@ -774,8 +917,8 @@ export default function App() {
         publications: prev.publications.filter((pub) => pub.id !== id),
       }),
       "Publication removed",
-    );
-  };
+    )
+  }
 
   const handleCreateMilestone = async (payload: CreateMilestonePayload) => {
     await runMutation(
@@ -788,8 +931,8 @@ export default function App() {
         ],
       }),
       "Milestone added to schedule",
-    );
-  };
+    )
+  }
 
   const handleToggleMilestone = async (id: number) => {
     await runMutation(
@@ -801,19 +944,24 @@ export default function App() {
         ),
       }),
       "Milestone status updated",
-    );
-  };
+    )
+  }
 
-  const handleUpdateMilestone = async (id: number, payload: UpdateMilestonePayload) => {
+  const handleUpdateMilestone = async (
+    id: number,
+    payload: UpdateMilestonePayload,
+  ) => {
     await runMutation(
       () => grpmisApi.updateMilestone(id, payload),
       (prev) => ({
         ...prev,
-        milestones: prev.milestones.map((m) => (m.id === id ? { ...m, ...payload } : m)),
+        milestones: prev.milestones.map((m) =>
+          m.id === id ? { ...m, ...payload } : m,
+        ),
       }),
       "Milestone updated",
-    );
-  };
+    )
+  }
 
   const handleDeleteMilestone = async (id: number) => {
     await runMutation(
@@ -823,8 +971,8 @@ export default function App() {
         milestones: prev.milestones.filter((m) => m.id !== id),
       }),
       "Milestone deleted",
-    );
-  };
+    )
+  }
 
   const handleCreateFeedback = async (payload: CreateFeedbackPayload) => {
     await runMutation(
@@ -846,19 +994,21 @@ export default function App() {
         ],
       }),
       "Adviser feedback saved",
-    );
-  };
+    )
+  }
 
   const handleAcknowledgeFeedback = async (id: number) => {
     await runMutation(
       () => grpmisApi.acknowledgeFeedback(id),
       (prev) => ({
         ...prev,
-        feedback: prev.feedback.map((f) => (f.id === id ? { ...f, acknowledged: true } : f)),
+        feedback: prev.feedback.map((f) =>
+          f.id === id ? { ...f, acknowledged: true } : f,
+        ),
       }),
       "Feedback acknowledged",
-    );
-  };
+    )
+  }
 
   const handleReplyFeedback = async (id: number, reply: string) => {
     await runMutation(
@@ -870,8 +1020,8 @@ export default function App() {
         ),
       }),
       "Revision response sent",
-    );
-  };
+    )
+  }
 
   const handleDeleteFeedback = async (id: number) => {
     await runMutation(
@@ -881,16 +1031,18 @@ export default function App() {
         feedback: prev.feedback.filter((f) => f.id !== id),
       }),
       "Feedback entry removed",
-    );
-  };
+    )
+  }
 
   const handleAssignAdviser = async (adviser: string) => {
-    const leadTopic = state.research_topics[0];
-    if (!leadTopic) return;
-    await handleUpdateTopic(leadTopic.id, { adviser });
-  };
+    const leadTopic = state.research_topics[0]
+    if (!leadTopic) return
+    await handleUpdateTopic(leadTopic.id, { adviser })
+  }
 
-  const handleCreateConsultation = async (payload: CreateConsultationPayload) => {
+  const handleCreateConsultation = async (
+    payload: CreateConsultationPayload,
+  ) => {
     await runMutation(
       () => grpmisApi.createConsultation(payload),
       (prev) => ({
@@ -901,8 +1053,8 @@ export default function App() {
         ],
       }),
       "Consultation record logged",
-    );
-  };
+    )
+  }
 
   const handleToggleConsultation = async (id: number) => {
     await runMutation(
@@ -914,8 +1066,8 @@ export default function App() {
         ),
       }),
       "Consultation follow-up updated",
-    );
-  };
+    )
+  }
 
   const handleDeleteConsultation = async (id: number) => {
     await runMutation(
@@ -925,8 +1077,8 @@ export default function App() {
         consultations: prev.consultations.filter((c) => c.id !== id),
       }),
       "Consultation record deleted",
-    );
-  };
+    )
+  }
 
   const handleCreateResource = async (payload: CreateResourcePayload) => {
     await runMutation(
@@ -943,8 +1095,8 @@ export default function App() {
         ],
       }),
       "Resource published to repository",
-    );
-  };
+    )
+  }
 
   const handleDeleteResource = async (id: number) => {
     await runMutation(
@@ -954,23 +1106,30 @@ export default function App() {
         resources: prev.resources.filter((r) => r.id !== id),
       }),
       "Resource removed",
-    );
-  };
+    )
+  }
 
-  const handleUpdateResource = async (id: number, payload: UpdateResourcePayload) => {
+  const handleUpdateResource = async (
+    id: number,
+    payload: UpdateResourcePayload,
+  ) => {
     await runMutation(
       () => grpmisApi.updateResource(id, payload),
       (prev) => ({
         ...prev,
         resources: prev.resources.map((r) =>
           r.id === id
-            ? { ...r, ...payload, updated_at: new Date().toISOString().slice(0, 10) }
+            ? {
+                ...r,
+                ...payload,
+                updated_at: new Date().toISOString().slice(0, 10),
+              }
             : r,
         ),
       }),
       "Resource updated",
-    );
-  };
+    )
+  }
 
   const handleCreateManagedUser = async (payload: CreateManagedUserPayload) => {
     await runMutation(
@@ -983,19 +1142,24 @@ export default function App() {
         ],
       }),
       `User "${payload.full_name}" added (${payload.role})`,
-    );
-  };
+    )
+  }
 
-  const handleUpdateManagedUser = async (id: number, payload: UpdateManagedUserPayload) => {
+  const handleUpdateManagedUser = async (
+    id: number,
+    payload: UpdateManagedUserPayload,
+  ) => {
     await runMutation(
       () => grpmisApi.updateManagedUser(id, payload),
       (prev) => ({
         ...prev,
-        managed_users: prev.managed_users.map((u) => (u.id === id ? { ...u, ...payload } : u)),
+        managed_users: prev.managed_users.map((u) =>
+          u.id === id ? { ...u, ...payload } : u,
+        ),
       }),
       "User record updated",
-    );
-  };
+    )
+  }
 
   const handleDeleteManagedUser = async (id: number) => {
     await runMutation(
@@ -1005,8 +1169,8 @@ export default function App() {
         managed_users: prev.managed_users.filter((u) => u.id !== id),
       }),
       "User removed from directory",
-    );
-  };
+    )
+  }
 
   const handleCreateEvaluation = async (payload: CreateEvaluationPayload) => {
     await runMutation(
@@ -1023,8 +1187,8 @@ export default function App() {
         ],
       }),
       "Pilot evaluation submitted",
-    );
-  };
+    )
+  }
 
   const handleGenerateReport = async (payload: GenerateReportPayload) => {
     await runMutation(
@@ -1038,7 +1202,8 @@ export default function App() {
             report_type: payload.report_type,
             research_progress: prev.research_progress,
             readiness_score: prev.readiness_score,
-            completed_milestones: prev.milestones.filter((m) => m.completed).length,
+            completed_milestones: prev.milestones.filter((m) => m.completed)
+              .length,
             notes: payload.notes,
             created_at: new Date().toISOString().slice(0, 16).replace("T", " "),
           },
@@ -1046,8 +1211,8 @@ export default function App() {
         ],
       }),
       "Progress report generated and archived",
-    );
-  };
+    )
+  }
 
   const handleDeleteReport = async (id: number) => {
     await runMutation(
@@ -1057,11 +1222,15 @@ export default function App() {
         reports: prev.reports.filter((r) => r.id !== id),
       }),
       "Report deleted",
-    );
-  };
+    )
+  }
 
   const handleSavePreferences = async (
-    prefs: { strict_privacy?: boolean; email_updates?: boolean; notifications_read?: boolean },
+    prefs: {
+      strict_privacy?: boolean
+      email_updates?: boolean
+      notifications_read?: boolean
+    },
     message: string,
   ) => {
     await runMutation(
@@ -1073,15 +1242,15 @@ export default function App() {
         notifications_read: prefs.notifications_read ?? prev.notifications_read,
       }),
       message,
-    );
-    setActivePanel(null);
-  };
+    )
+    setActivePanel(null)
+  }
 
   const handleSaveProfile = async (payload: ProfileUpdatePayload) => {
     await runMutation(
       () => grpmisApi.updateProfile(payload),
       (prev) => {
-        const nextName = payload.full_name?.trim() || prev.user.full_name;
+        const nextName = payload.full_name?.trim() || prev.user.full_name
         return {
           ...prev,
           user: {
@@ -1090,38 +1259,43 @@ export default function App() {
             initials: deriveInitials(nextName),
             program: payload.program?.trim() || prev.user.program,
           },
-        };
+        }
       },
       "Profile details updated",
-    );
-    setActivePanel(null);
-  };
-
-  const openSettings = () => {
-    setDraftName(state.user.full_name);
-    setDraftProgram(state.user.program);
-    setActivePanel("settings");
-  };
-
-  if (!isAuthenticated) {
-    return <LoginView onLogin={handleLogin} onSignup={handleSignup} />;
+    )
+    setActivePanel(null)
   }
 
-  const hasAdminAccess = canAccessAdminDashboard(state.user.role);
-  const hasUserManagerAccess = canManageUsers(state.user.role);
+  const openSettings = () => {
+    setDraftName(state.user.full_name)
+    setDraftProgram(state.user.program)
+    setActivePanel("settings")
+  }
+
+  if (!isAuthenticated) {
+    return <LoginView onLogin={handleLogin} onSignup={handleSignup} />
+  }
+
+  const hasAdminAccess = canAccessAdminDashboard(state.user.role)
+  const hasUserManagerAccess = canManageUsers(state.user.role)
   const visibleNavItems = navItems.filter(
     (item) =>
       (!item.requiresAdmin || hasAdminAccess) &&
       (!item.requiresUserManager || hasUserManagerAccess),
-  );
-  const pendingFeedbackCount = state.feedback.filter((f) => !f.acknowledged).length;
-  const completedMilestonesCount = state.milestones.filter((m) => m.completed).length;
-  const activeMilestones = state.milestones.filter((m) => !m.completed);
-  const pendingConsultations = state.consultations.filter((c) => !c.completed);
-  const currentNavMeta = navItems.find((n) => n.label === activeNav) ?? navItems[0];
-  const ringDegrees = Math.round((state.readiness_score / 100) * 360);
-  const leadTopic = state.research_topics[0];
-  const leadPublication = state.publications[0];
+  )
+  const pendingFeedbackCount = state.feedback.filter(
+    (f) => !f.acknowledged,
+  ).length
+  const completedMilestonesCount = state.milestones.filter(
+    (m) => m.completed,
+  ).length
+  const activeMilestones = state.milestones.filter((m) => !m.completed)
+  const pendingConsultations = state.consultations.filter((c) => !c.completed)
+  const currentNavMeta =
+    navItems.find((n) => n.label === activeNav) ?? navItems[0]
+  const ringDegrees = Math.round((state.readiness_score / 100) * 360)
+  const leadTopic = state.research_topics[0]
+  const leadPublication = state.publications[0]
 
   // Categorized Notification & Reminder System (Requirement F)
   const categorizedReminders = [
@@ -1167,7 +1341,7 @@ export default function App() {
         nav: "Publications",
         tone: "blue",
       })),
-  ];
+  ]
 
   const reminderCategories = [
     "All",
@@ -1177,12 +1351,12 @@ export default function App() {
     "Manuscript Submission",
     "Revision Deadlines",
     "Publication Requirements",
-  ];
+  ]
 
   const filteredReminders =
     reminderFilter === "All"
       ? categorizedReminders
-      : categorizedReminders.filter((r) => r.category === reminderFilter);
+      : categorizedReminders.filter((r) => r.category === reminderFilter)
 
   // Pending tasks for Student Dashboard (Requirement A)
   const pendingTasks = [
@@ -1207,13 +1381,17 @@ export default function App() {
       tag: "Follow-up",
       nav: "Adviser Collaboration",
     })),
-  ];
+  ]
 
   // Global search index
   const searchResults = (() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase()
     const items: { label: string; category: string; nav: string }[] = [
-      ...visibleNavItems.map((n) => ({ label: n.label, category: "Workspace", nav: n.label })),
+      ...visibleNavItems.map((n) => ({
+        label: n.label,
+        category: "Workspace",
+        nav: n.label,
+      })),
       ...state.research_topics.map((t) => ({
         label: t.title,
         category: `Research · ${t.phase}`,
@@ -1226,7 +1404,9 @@ export default function App() {
       })),
       ...state.milestones.map((m) => ({
         label: `${m.title} — ${m.month} ${m.date}`,
-        category: m.completed ? "Milestone · Completed" : `Milestone · ${m.status}`,
+        category: m.completed
+          ? "Milestone · Completed"
+          : `Milestone · ${m.status}`,
         nav: "Milestones",
       })),
       ...state.resources.map((r) => ({
@@ -1244,13 +1424,14 @@ export default function App() {
         category: "Report",
         nav: "Reports",
       })),
-    ];
-    if (!q) return items.slice(0, 8);
+    ]
+    if (!q) return items.slice(0, 8)
     return items.filter(
       (item) =>
-        item.label.toLowerCase().includes(q) || item.category.toLowerCase().includes(q),
-    );
-  })();
+        item.label.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q),
+    )
+  })()
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -1272,7 +1453,9 @@ export default function App() {
         <div className="flex min-h-full flex-col px-4 py-5">
           <div className="flex items-center gap-3 px-2 pb-6">
             <div className="logo-mark relative flex size-11 items-center justify-center overflow-hidden rounded-xl bg-blue-950 text-white shadow-lg shadow-blue-950/20">
-              <span className="relative z-10 font-display text-lg font-extrabold tracking-tight">GR</span>
+              <span className="relative z-10 font-display text-lg font-extrabold tracking-tight">
+                GR
+              </span>
             </div>
             <div>
               <div className="font-display text-lg font-extrabold leading-none tracking-tight text-blue-950">
@@ -1284,49 +1467,70 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mb-2.5 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-            Workspace
-          </div>
-          <nav className="space-y-1">
-            {visibleNavItems.map((item) => (
-              <Action
-                key={item.label}
-                onClick={() => {
-                  setActiveNav(item.label);
-                  setMobileNav(false);
-                }}
-                className={`group flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold transition-colors ${
-                  activeNav === item.label
-                    ? "bg-blue-950 text-white shadow-md shadow-blue-950/10"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-                }`}
-              >
-                <Icon
-                  name={item.icon}
-                  className={`size-[18px] shrink-0 ${
-                    activeNav === item.label
-                      ? "text-amber-300"
-                      : "text-slate-400 group-hover:text-blue-700"
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-                {item.label === "Adviser Collaboration" && pendingFeedbackCount > 0 && (
-                  <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                    {pendingFeedbackCount}
-                  </span>
-                )}
-              </Action>
-            ))}
+          <nav className="space-y-4">
+            {([
+              "Overview",
+              "Research & Publication",
+              "Support & Resources",
+              "Administration",
+            ] as const).map((sectionName) => {
+              const sectionItems = visibleNavItems.filter(
+                (item) => item.section === sectionName,
+              )
+              if (sectionItems.length === 0) return null
+              return (
+                <div key={sectionName}>
+                  <div className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                    {sectionName}
+                  </div>
+                  <div className="space-y-1">
+                    {sectionItems.map((item) => (
+                      <Action
+                        key={item.label}
+                        onClick={() => {
+                          setActiveNav(item.label)
+                          setMobileNav(false)
+                        }}
+                        className={`group flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold transition-all ${
+                          activeNav === item.label
+                            ? "bg-blue-950 text-white shadow-md shadow-blue-950/15"
+                            : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                        }`}
+                      >
+                        <Icon
+                          name={item.icon}
+                          className={`size-[18px] shrink-0 transition-colors ${
+                            activeNav === item.label
+                              ? "text-amber-300"
+                              : "text-slate-400 group-hover:text-blue-700"
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                        {item.label === "Adviser Collaboration" &&
+                          pendingFeedbackCount > 0 && (
+                            <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                              {pendingFeedbackCount}
+                            </span>
+                          )}
+                      </Action>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
           </nav>
 
           <div className="mt-auto pt-5">
             <div className="mb-3 rounded-2xl bg-blue-50 p-3.5">
               <div className="mb-2 flex items-center gap-2 text-xs font-bold text-blue-950">
                 <Icon name="shield" className="size-4 text-blue-700" />
-                {state.strict_privacy ? "Data protection active" : "Standard access"}
+                {state.strict_privacy
+                  ? "Data protection active"
+                  : "Standard access"}
               </div>
               <div className="text-[11px] leading-4 text-slate-500">
-                Role: <strong className="text-slate-700">{state.user.role}</strong>
+                Role:{" "}
+                <strong className="text-slate-700">{state.user.role}</strong>
               </div>
               <Action
                 onClick={() => setActivePanel("privacy")}
@@ -1339,26 +1543,31 @@ export default function App() {
               onClick={openSettings}
               className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
             >
-              <Icon name="settings" className="size-[18px] text-slate-400" /> Settings & Profile
+              <Icon name="settings" className="size-[18px] text-slate-400" />{" "}
+              Settings & Profile
             </Action>
             <div className="mt-3 flex items-center gap-3 border-t border-slate-100 px-2 pt-3">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-200 text-xs font-extrabold text-amber-950">
                 {state.user.initials}
               </div>
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold">{state.user.full_name}</div>
-                <div className="truncate text-[11px] text-slate-400">{state.user.role}</div>
+                <div className="truncate text-sm font-bold">
+                  {state.user.full_name}
+                </div>
+                <div className="truncate text-[11px] text-slate-400">
+                  {state.user.role}
+                </div>
               </div>
               <Action
                 label="Sign out"
                 onClick={() => {
-                  setStoredToken(null);
-                  clearLocalSessionEmail();
-                  setBackendConnected(false);
-                  setActivePanel(null);
-                  setMobileNav(false);
-                  setActiveNav("Dashboard");
-                  setIsAuthenticated(false);
+                  setStoredToken(null)
+                  clearLocalSessionEmail()
+                  setBackendConnected(false)
+                  setActivePanel(null)
+                  setMobileNav(false)
+                  setActiveNav("Dashboard")
+                  setIsAuthenticated(false)
                 }}
                 className="ml-auto rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-800"
               >
@@ -1437,9 +1646,13 @@ export default function App() {
             </Action>
             <div className="mx-2 hidden h-7 w-px bg-slate-200 sm:block" />
             <div className="hidden text-right sm:block">
-              <div className="text-xs font-bold text-slate-800">Academic Year 2026–2027</div>
+              <div className="text-xs font-bold text-slate-800">
+                Academic Year 2026–2027
+              </div>
               <div className="text-[10px] font-medium text-slate-400">
-                {period === "This semester" ? "First Semester" : "Full Academic Year"}
+                {period === "This semester"
+                  ? "First Semester"
+                  : "Full Academic Year"}
               </div>
             </div>
           </div>
@@ -1450,10 +1663,14 @@ export default function App() {
           <section className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div>
               <div className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-blue-700">
-                {activeNav === "Dashboard" ? "Student Research Dashboard" : "GRPMIS Workspace"}
+                {activeNav === "Dashboard"
+                  ? "Student Research Dashboard"
+                  : "GRPMIS Workspace"}
               </div>
               <div className="font-display text-3xl font-extrabold tracking-tight text-slate-950 md:text-4xl">
-                {activeNav === "Dashboard" ? `Welcome, ${state.user.full_name}.` : activeNav}
+                {activeNav === "Dashboard"
+                  ? `Welcome, ${state.user.full_name}.`
+                  : activeNav}
               </div>
               <div className="mt-2 text-sm text-slate-500 md:text-base">
                 {currentNavMeta.subtitle}
@@ -1462,9 +1679,12 @@ export default function App() {
             <div className="flex items-center gap-3">
               <Action
                 onClick={() => {
-                  const next = period === "This semester" ? "Academic year" : "This semester";
-                  setPeriod(next);
-                  flash(`Viewing ${next.toLowerCase()} schedule`);
+                  const next =
+                    period === "This semester"
+                      ? "Academic year"
+                      : "This semester"
+                  setPeriod(next)
+                  flash(`Viewing ${next.toLowerCase()} schedule`)
                 }}
                 className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 shadow-sm hover:border-slate-300"
               >
@@ -1475,7 +1695,8 @@ export default function App() {
                 onClick={() => setActivePanel("progress")}
                 className="flex items-center gap-2 rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-950/20 hover:bg-blue-900"
               >
-                <Icon name="plus" className="size-4 text-amber-300" /> Record progress
+                <Icon name="plus" className="size-4 text-amber-300" /> Record
+                progress
               </Action>
             </div>
           </section>
@@ -1485,39 +1706,65 @@ export default function App() {
             <>
               {/* Active Project Banner */}
               {leadTopic && (
-                <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-blue-100 bg-white p-5 shadow-sm md:flex-row md:items-center">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                      <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-blue-800">
-                        {leadTopic.category}
-                      </span>
-                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800">
-                        Current Stage: {leadTopic.phase}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">
-                        {leadTopic.ethics_code}
-                      </span>
+                <div className="surface-card relative mb-6 overflow-hidden rounded-2xl p-6">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-950 via-blue-600 to-amber-400" />
+                  <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-blue-800">
+                          {leadTopic.category}
+                        </span>
+                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800">
+                          Stage: {leadTopic.phase}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">
+                          {leadTopic.ethics_code}
+                        </span>
+                      </div>
+                      <h2 className="mt-2.5 font-display text-lg font-extrabold leading-snug text-slate-950 md:text-xl">
+                        {leadTopic.title}
+                      </h2>
+                      <div className="mt-3 grid gap-2 text-xs text-slate-500 sm:grid-cols-3">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Assigned Adviser
+                          </span>
+                          <div className="mt-0.5 font-semibold text-slate-800">
+                            {leadTopic.adviser}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Program Track
+                          </span>
+                          <div className="mt-0.5 truncate font-semibold text-slate-800">
+                            {state.user.program}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Study Completion
+                          </span>
+                          <div className="mt-0.5 font-bold tabular-nums text-blue-900">
+                            {leadTopic.progress}% complete
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <h2 className="mt-2 font-display text-lg font-extrabold text-slate-950">
-                      {leadTopic.title}
-                    </h2>
-                    <div className="mt-1 text-xs text-slate-500">
-                      Assigned Adviser: <strong className="text-slate-700">{leadTopic.adviser}</strong> · {state.user.program}
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <Action
+                        onClick={() => setActiveNav("Resource Repository")}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                      >
+                        Resource Repository
+                      </Action>
+                      <Action
+                        onClick={() => setActiveNav("My Research")}
+                        className="rounded-xl bg-blue-950 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-950/15 transition hover:bg-blue-900"
+                      >
+                        Open Research Tracker
+                      </Action>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <Action
-                      onClick={() => setActiveNav("Resource Repository")}
-                      className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                    >
-                      Resource Repository
-                    </Action>
-                    <Action
-                      onClick={() => setActiveNav("My Research")}
-                      className="rounded-xl bg-blue-950 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-900"
-                    >
-                      Open Tracker
-                    </Action>
                   </div>
                 </div>
               )}
@@ -1544,7 +1791,9 @@ export default function App() {
                     icon: "publication" as IconName,
                     label: "Publication readiness",
                     value: `${state.readiness_score}%`,
-                    note: leadPublication?.status ?? `${state.publications.length} manuscripts`,
+                    note:
+                      leadPublication?.status ??
+                      `${state.publications.length} manuscripts`,
                     color: "emerald",
                     targetNav: "Publications",
                   },
@@ -1570,9 +1819,11 @@ export default function App() {
                       </div>
                       <Icon name="arrow" className="size-4 text-slate-300" />
                     </div>
-                    <div className="mt-5 text-xs font-semibold text-slate-500">{stat.label}</div>
+                    <div className="mt-5 text-xs font-semibold text-slate-500">
+                      {stat.label}
+                    </div>
                     <div className="mt-1 flex items-end gap-2">
-                      <span className="font-display text-3xl font-extrabold tracking-tight text-slate-950">
+                      <span className="font-display text-3xl font-extrabold tracking-tight tabular-nums text-slate-950">
                         {stat.value}
                       </span>
                       <span
@@ -1598,7 +1849,9 @@ export default function App() {
                         <div className="font-display text-lg font-extrabold text-slate-950">
                           Research progress tracker
                         </div>
-                        <div className="mt-1 text-xs text-slate-400">{state.user.program}</div>
+                        <div className="mt-1 text-xs text-slate-400">
+                          {state.user.program}
+                        </div>
                       </div>
                       <Action
                         onClick={() => setActiveNav("My Research")}
@@ -1627,7 +1880,9 @@ export default function App() {
                             <div className="flex-1 text-sm font-semibold text-slate-700">
                               {item.label}
                             </div>
-                            <div className="text-xs font-bold text-slate-400">{item.value}%</div>
+                            <div className="text-xs font-bold text-slate-400">
+                              {item.value}%
+                            </div>
                           </div>
                           <div className="ml-9 h-1.5 overflow-hidden rounded-full bg-slate-100">
                             <div
@@ -1648,7 +1903,8 @@ export default function App() {
                           Pending tasks & notifications
                         </div>
                         <div className="mt-1 text-xs text-slate-400">
-                          Immediate action items across deadlines, feedback, and follow-ups
+                          Immediate action items across deadlines, feedback, and
+                          follow-ups
                         </div>
                       </div>
                       <Action
@@ -1690,7 +1946,8 @@ export default function App() {
                           Recent adviser feedback
                         </div>
                         <div className="mt-1 text-xs text-slate-400">
-                          Latest comments and recommendations from your advisory panel
+                          Latest comments and recommendations from your advisory
+                          panel
                         </div>
                       </div>
                       <Action
@@ -1712,8 +1969,12 @@ export default function App() {
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold text-slate-800">{fb.adviser_name}</span>
-                              <span className="text-[10px] text-slate-400">{fb.time_label}</span>
+                              <span className="text-xs font-bold text-slate-800">
+                                {fb.adviser_name}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {fb.time_label}
+                              </span>
                               <span
                                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                   fb.acknowledged
@@ -1728,7 +1989,10 @@ export default function App() {
                               {fb.comment}
                             </p>
                           </div>
-                          <Icon name="arrow" className="mt-1 size-4 shrink-0 text-slate-300 group-hover:text-blue-700" />
+                          <Icon
+                            name="arrow"
+                            className="mt-1 size-4 shrink-0 text-slate-300 group-hover:text-blue-700"
+                          />
                         </Action>
                       ))}
                     </div>
@@ -1768,16 +2032,24 @@ export default function App() {
                               <span className="font-display text-2xl font-extrabold">
                                 {state.readiness_score}
                               </span>
-                              <span className="text-xs text-blue-300">/100</span>
+                              <span className="text-xs text-blue-300">
+                                /100
+                              </span>
                             </div>
                           </div>
                         </div>
                         <div className="space-y-2 text-xs">
                           <div className="text-blue-100">
-                            Review: <strong>{leadPublication?.review_status || "Pending"}</strong>
+                            Review:{" "}
+                            <strong>
+                              {leadPublication?.review_status || "Pending"}
+                            </strong>
                           </div>
                           <div className="text-blue-100">
-                            Revision: <strong>{leadPublication?.revision_status || "None"}</strong>
+                            Revision:{" "}
+                            <strong>
+                              {leadPublication?.revision_status || "None"}
+                            </strong>
                           </div>
                           <div className="text-blue-200">
                             {state.publications.length} manuscripts tracked
@@ -1788,7 +2060,8 @@ export default function App() {
                         onClick={() => setActiveNav("Publications")}
                         className="mt-5 flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-950 hover:bg-blue-50"
                       >
-                        Manage publications <Icon name="arrow" className="size-4" />
+                        Manage publications{" "}
+                        <Icon name="arrow" className="size-4" />
                       </Action>
                     </div>
                   </div>
@@ -1815,55 +2088,60 @@ export default function App() {
                       {state.milestones
                         .filter((m) =>
                           period === "This semester"
-                            ? ["AUG", "SEP", "OCT", "NOV", "DEC"].includes(m.month.toUpperCase())
+                            ? ["AUG", "SEP", "OCT", "NOV", "DEC"].includes(
+                                m.month.toUpperCase(),
+                              )
                             : true,
                         )
                         .slice(0, 5)
                         .map((item) => (
-                        <Action
-                          key={item.id}
-                          onClick={() => handleToggleMilestone(item.id)}
-                          className="group flex items-center gap-3 rounded-xl px-1.5 py-2.5 hover:bg-slate-50"
-                        >
-                          <div
-                            className={`flex size-12 shrink-0 flex-col items-center justify-center rounded-xl ${
-                              item.completed
-                                ? "bg-emerald-100 text-emerald-800"
-                                : item.status === "Priority"
-                                  ? "bg-amber-100 text-amber-900"
-                                  : "bg-slate-100 text-slate-700"
-                            }`}
+                          <Action
+                            key={item.id}
+                            onClick={() => handleToggleMilestone(item.id)}
+                            className="group flex items-center gap-3 rounded-xl px-1.5 py-2.5 hover:bg-slate-50"
                           >
-                            <span className="font-display text-base font-extrabold leading-none">
-                              {item.date}
-                            </span>
-                            <span className="mt-0.5 text-[8px] font-extrabold tracking-wider">
-                              {item.month}
-                            </span>
-                          </div>
-                          <div className="min-w-0 flex-1">
                             <div
-                              className={`truncate text-sm font-bold ${
-                                item.completed ? "text-slate-400 line-through" : "text-slate-800"
+                              className={`flex size-12 shrink-0 flex-col items-center justify-center rounded-xl ${
+                                item.completed
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : item.status === "Priority"
+                                    ? "bg-amber-100 text-amber-900"
+                                    : "bg-slate-100 text-slate-700"
                               }`}
                             >
-                              {item.title}
+                              <span className="font-display text-base font-extrabold leading-none">
+                                {item.date}
+                              </span>
+                              <span className="mt-0.5 text-[8px] font-extrabold tracking-wider">
+                                {item.month}
+                              </span>
                             </div>
-                            <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-slate-400">
-                              <Icon name="calendar" className="size-3" /> {item.meta}
+                            <div className="min-w-0 flex-1">
+                              <div
+                                className={`truncate text-sm font-bold ${
+                                  item.completed
+                                    ? "text-slate-400 line-through"
+                                    : "text-slate-800"
+                                }`}
+                              >
+                                {item.title}
+                              </div>
+                              <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-slate-400">
+                                <Icon name="calendar" className="size-3" />{" "}
+                                {item.meta}
+                              </div>
                             </div>
-                          </div>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              item.completed
-                                ? "bg-emerald-100 text-emerald-700"
-                                : "bg-slate-100 text-slate-500"
-                            }`}
-                          >
-                            {item.completed ? "Done" : "Toggle"}
-                          </span>
-                        </Action>
-                      ))}
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                item.completed
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : "bg-slate-100 text-slate-500"
+                              }`}
+                            >
+                              {item.completed ? "Done" : "Toggle"}
+                            </span>
+                          </Action>
+                        ))}
                     </div>
                   </div>
                 </div>
@@ -1925,7 +2203,10 @@ export default function App() {
           {activeNav === "Resource Repository" && (
             <ResourcesView
               resources={state.resources}
-              canManage={canManageUsers(state.user.role) || state.user.role === "Faculty Adviser"}
+              canManage={
+                canManageUsers(state.user.role) ||
+                state.user.role === "Faculty Adviser"
+              }
               onCreateResource={handleCreateResource}
               onUpdateResource={handleUpdateResource}
               onDeleteResource={handleDeleteResource}
@@ -1967,20 +2248,28 @@ export default function App() {
               onNavigate={(nav) => setActiveNav(nav)}
               onOpenPanel={(panel) => setActivePanel(panel)}
               onImportState={(imported) => {
-                syncState(imported);
-                setAuditLog(appendAuditLog("Restored workspace from JSON backup", "System Functions"));
-                flash("Workspace restored from JSON backup");
+                syncState(imported)
+                setAuditLog(
+                  appendAuditLog(
+                    "Restored workspace from JSON backup",
+                    "System Functions",
+                  ),
+                )
+                flash("Workspace restored from JSON backup")
               }}
               onExportSuccess={(msg) => {
-                setAuditLog(appendAuditLog(msg, "System Functions"));
-                flash(msg);
+                setAuditLog(appendAuditLog(msg, "System Functions"))
+                flash(msg)
               }}
             />
           )}
 
           <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-slate-200 py-5 text-[10px] text-slate-400 sm:flex-row">
             <span>GRPMIS · Carlos Hilado Memorial State University</span>
-            <span>Supporting research progress, mentorship, resource access, and publication readiness.</span>
+            <span>
+              Supporting research progress, mentorship, resource access, and
+              publication readiness.
+            </span>
           </footer>
         </div>
       </main>
@@ -1991,8 +2280,8 @@ export default function App() {
           title="Search GRPMIS"
           description="Search across research topics, publications, resources, milestones, feedback, and reports."
           onClose={() => {
-            setActivePanel(null);
-            setSearchQuery("");
+            setActivePanel(null)
+            setSearchQuery("")
           }}
         >
           <input
@@ -2003,7 +2292,9 @@ export default function App() {
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100"
           />
           <div className="mt-5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            {searchQuery ? `Matches (${searchResults.length})` : "Quick destinations"}
+            {searchQuery
+              ? `Matches (${searchResults.length})`
+              : "Quick destinations"}
           </div>
           <div className="mt-2 max-h-72 space-y-2 overflow-y-auto">
             {searchResults.length === 0 ? (
@@ -2015,9 +2306,9 @@ export default function App() {
                 <Action
                   key={`${result.nav}-${idx}`}
                   onClick={() => {
-                    setActiveNav(result.nav);
-                    setActivePanel(null);
-                    setSearchQuery("");
+                    setActiveNav(result.nav)
+                    setActivePanel(null)
+                    setSearchQuery("")
                   }}
                   className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 hover:border-blue-200 hover:bg-blue-50"
                 >
@@ -2025,9 +2316,14 @@ export default function App() {
                     <div className="truncate text-sm font-semibold text-slate-800">
                       {result.label}
                     </div>
-                    <div className="text-[11px] font-medium text-slate-400">{result.category}</div>
+                    <div className="text-[11px] font-medium text-slate-400">
+                      {result.category}
+                    </div>
                   </div>
-                  <Icon name="arrow" className="size-4 shrink-0 text-slate-400" />
+                  <Icon
+                    name="arrow"
+                    className="size-4 shrink-0 text-slate-400"
+                  />
                 </Action>
               ))
             )}
@@ -2069,8 +2365,8 @@ export default function App() {
                 <Action
                   key={rem.id}
                   onClick={() => {
-                    setActiveNav(rem.nav);
-                    setActivePanel(null);
+                    setActiveNav(rem.nav)
+                    setActivePanel(null)
                   }}
                   className={`rounded-xl border p-3.5 transition ${
                     rem.tone === "amber"
@@ -2084,15 +2380,22 @@ export default function App() {
                     </span>
                     <Icon name="arrow" className="size-3.5 text-slate-400" />
                   </div>
-                  <div className="mt-1 text-sm font-bold text-slate-900">{rem.title}</div>
-                  <div className="mt-0.5 text-xs text-slate-600">{rem.detail}</div>
+                  <div className="mt-1 text-sm font-bold text-slate-900">
+                    {rem.title}
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-600">
+                    {rem.detail}
+                  </div>
                 </Action>
               ))
             )}
           </div>
           <Action
             onClick={() =>
-              handleSavePreferences({ notifications_read: true }, "All reminders marked as read")
+              handleSavePreferences(
+                { notifications_read: true },
+                "All reminders marked as read",
+              )
             }
             className="mt-5 rounded-xl bg-blue-950 px-4 py-3 text-center text-sm font-bold text-white hover:bg-blue-900"
           >
@@ -2111,12 +2414,17 @@ export default function App() {
           <div className="space-y-3">
             <Action
               onClick={() =>
-                setState((prev) => ({ ...prev, strict_privacy: !prev.strict_privacy }))
+                setState((prev) => ({
+                  ...prev,
+                  strict_privacy: !prev.strict_privacy,
+                }))
               }
               className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
             >
               <div>
-                <div className="text-sm font-bold text-slate-800">Restricted research access</div>
+                <div className="text-sm font-bold text-slate-800">
+                  Restricted research access
+                </div>
                 <div className="mt-1 text-xs text-slate-500">
                   Limit access to you, your adviser, and authorized personnel.
                 </div>
@@ -2134,7 +2442,8 @@ export default function App() {
               </div>
             </Action>
             <div className="rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">
-              Research records follow institutional retention, access-control, and consent requirements.
+              Research records follow institutional retention, access-control,
+              and consent requirements.
             </div>
           </div>
           <Action
@@ -2158,18 +2467,20 @@ export default function App() {
           description="Update your graduate researcher profile, role, notification preferences, or workspace data."
           onClose={() => setActivePanel(null)}
         >
-            <form
+          <form
             onSubmit={(e) => {
-              e.preventDefault();
+              e.preventDefault()
               handleSaveProfile({
                 full_name: draftName,
                 program: draftProgram,
-              });
+              })
             }}
             className="space-y-4"
           >
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Full name</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Full name
+              </span>
               <input
                 required
                 value={draftName}
@@ -2178,11 +2489,17 @@ export default function App() {
               />
             </label>
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
-              <div className="text-[11px] font-bold text-slate-500">Assigned Account Role</div>
-              <div className="mt-0.5 text-sm font-bold text-blue-950">{state.user.role}</div>
+              <div className="text-[11px] font-bold text-slate-500">
+                Assigned Account Role
+              </div>
+              <div className="mt-0.5 text-sm font-bold text-blue-950">
+                {state.user.role}
+              </div>
             </div>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Academic program</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">
+                Academic program
+              </span>
               <input
                 required
                 value={draftProgram}
@@ -2201,7 +2518,9 @@ export default function App() {
               className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
             >
               <div>
-                <div className="text-sm font-bold text-slate-800">Email progress reminders</div>
+                <div className="text-sm font-bold text-slate-800">
+                  Email progress reminders
+                </div>
                 <div className="mt-1 text-xs text-slate-500">
                   Receive deadline and adviser activity summaries.
                 </div>
@@ -2224,10 +2543,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    const fresh = resetLocalState(state.user.email);
-                    setState(fresh);
-                    setActivePanel(null);
-                    flash("Demo workspace data reset to defaults");
+                    const fresh = resetLocalState(state.user.email)
+                    setState(fresh)
+                    setActivePanel(null)
+                    flash("Demo workspace data reset to defaults")
                   }}
                   className="cursor-pointer rounded-xl border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
                 >
@@ -2254,17 +2573,35 @@ export default function App() {
         >
           <div className="space-y-2">
             {[
-              { label: "Data collection activity completed", increase: 5, keyword: "collection" },
-              { label: "Data analysis milestone completed", increase: 8, keyword: "analysis" },
-              { label: "Manuscript revision approved by adviser", increase: 10, keyword: "manuscript" },
+              {
+                label: "Data collection activity completed",
+                increase: 5,
+                keyword: "collection",
+              },
+              {
+                label: "Data analysis milestone completed",
+                increase: 8,
+                keyword: "analysis",
+              },
+              {
+                label: "Manuscript revision approved by adviser",
+                increase: 10,
+                keyword: "manuscript",
+              },
             ].map((entry) => {
               const matched = state.progress_items.find((p) =>
                 p.label.toLowerCase().includes(entry.keyword),
-              );
+              )
               return (
                 <Action
                   key={entry.label}
-                  onClick={() => handleRecordProgress(entry.label, entry.increase, matched?.id)}
+                  onClick={() =>
+                    handleRecordProgress(
+                      entry.label,
+                      entry.increase,
+                      matched?.id,
+                    )
+                  }
                   className="flex items-center justify-between rounded-xl border border-slate-200 p-4 text-sm font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50"
                 >
                   <div>
@@ -2279,13 +2616,13 @@ export default function App() {
                     +{entry.increase}%
                   </span>
                 </Action>
-              );
+              )
             })}
           </div>
           <Action
             onClick={() => {
-              setActivePanel(null);
-              setActiveNav("My Research");
+              setActivePanel(null)
+              setActiveNav("My Research")
             }}
             className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-center text-xs font-bold text-blue-800 hover:bg-blue-50"
           >
@@ -2294,5 +2631,5 @@ export default function App() {
         </Modal>
       )}
     </div>
-  );
+  )
 }
