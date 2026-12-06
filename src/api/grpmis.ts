@@ -1,5 +1,20 @@
 /** Typed API client for the GRPMIS Python (FastAPI) backend. */
 
+export type SystemRole =
+  | "Graduate Student"
+  | "Faculty Adviser"
+  | "Graduate Program Coordinator"
+  | "Research Administrator"
+  | "System Administrator";
+
+export const SYSTEM_ROLES: SystemRole[] = [
+  "Graduate Student",
+  "Faculty Adviser",
+  "Graduate Program Coordinator",
+  "Research Administrator",
+  "System Administrator",
+];
+
 export interface UserProfile {
   id: number;
   email: string;
@@ -37,6 +52,10 @@ export interface Publication {
   manuscript_type: string;
   status: string;
   target_date: string;
+  submission_date: string;
+  review_status: string;
+  revision_status: string;
+  publication_date: string;
   doi: string;
   checks: boolean[];
 }
@@ -60,6 +79,55 @@ export interface FeedbackItem {
   section: string;
   acknowledged: boolean;
   reply: string;
+}
+
+export interface ConsultationRecord {
+  id: number;
+  adviser_name: string;
+  date_label: string;
+  modality: string;
+  topic: string;
+  notes: string;
+  follow_up: string;
+  completed: boolean;
+}
+
+export interface ResourceItem {
+  id: number;
+  title: string;
+  category: string;
+  file_type: string;
+  description: string;
+  version: string;
+  updated_at: string;
+  content_preview: string;
+}
+
+export interface ManagedUser {
+  id: number;
+  full_name: string;
+  email: string;
+  role: string;
+  program: string;
+  active: boolean;
+  research_progress: number;
+  research_stage: string;
+  publication_status: string;
+}
+
+export interface EvaluationItem {
+  id: number;
+  respondent_role: string;
+  program: string;
+  functionality: number;
+  usability: number;
+  accessibility: number;
+  performance: number;
+  security: number;
+  usefulness: number;
+  acceptance: number;
+  comments: string;
+  created_at: string;
 }
 
 export interface ReportItem {
@@ -86,6 +154,10 @@ export interface DashboardState {
   publications: Publication[];
   milestones: Milestone[];
   feedback: FeedbackItem[];
+  consultations: ConsultationRecord[];
+  resources: ResourceItem[];
+  managed_users: ManagedUser[];
+  evaluations: EvaluationItem[];
   reports: ReportItem[];
 }
 
@@ -107,6 +179,12 @@ export interface CreateFeedbackPayload {
   comment: string;
   section: string;
 }
+
+export type CreateConsultationPayload = Omit<ConsultationRecord, "id" | "completed">;
+export type CreateResourcePayload = Omit<ResourceItem, "id" | "updated_at">;
+export type CreateManagedUserPayload = Omit<ManagedUser, "id" | "active">;
+export type UpdateManagedUserPayload = Partial<Omit<ManagedUser, "id" | "full_name" | "email">>;
+export type CreateEvaluationPayload = Omit<EvaluationItem, "id" | "created_at">;
 
 export interface GenerateReportPayload {
   title: string;
@@ -270,6 +348,64 @@ export const grpmisApi = {
   deleteFeedback(feedbackId: number) {
     return request<DashboardState>(`/api/feedback/${feedbackId}`, {
       method: "DELETE",
+    });
+  },
+
+  // Consultations
+  createConsultation(payload: CreateConsultationPayload) {
+    return request<DashboardState>("/api/consultations", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  toggleConsultation(consultationId: number) {
+    return request<DashboardState>(`/api/consultations/${consultationId}/toggle`, {
+      method: "POST",
+    });
+  },
+  deleteConsultation(consultationId: number) {
+    return request<DashboardState>(`/api/consultations/${consultationId}`, {
+      method: "DELETE",
+    });
+  },
+
+  // Resource Repository
+  createResource(payload: CreateResourcePayload) {
+    return request<DashboardState>("/api/resources", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteResource(resourceId: number) {
+    return request<DashboardState>(`/api/resources/${resourceId}`, {
+      method: "DELETE",
+    });
+  },
+
+  // User & Access Management
+  createManagedUser(payload: CreateManagedUserPayload) {
+    return request<DashboardState>("/api/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateManagedUser(managedId: number, payload: UpdateManagedUserPayload) {
+    return request<DashboardState>(`/api/users/${managedId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteManagedUser(managedId: number) {
+    return request<DashboardState>(`/api/users/${managedId}`, {
+      method: "DELETE",
+    });
+  },
+
+  // Pilot Evaluation
+  createEvaluation(payload: CreateEvaluationPayload) {
+    return request<DashboardState>("/api/evaluations", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
   },
 

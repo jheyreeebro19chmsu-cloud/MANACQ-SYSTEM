@@ -2,9 +2,9 @@
  * Local persistent fallback store for GRPMIS.
  * Ensures 100% full CRUD functionality and persistence even when running without the Python API.
  */
-import type { DashboardState } from "../api/grpmis";
+import type { DashboardState, SystemRole } from "../api/grpmis";
 
-const STORAGE_KEY = "grpmis_local_state_v3";
+const STORAGE_KEY = "grpmis_local_state_v4";
 const AUDIT_STORAGE_KEY = "grpmis_audit_log_v1";
 
 export interface AuditEntry {
@@ -21,6 +21,82 @@ export const READINESS_CHECK_LABELS = [
   "Similarity / plagiarism screening passed (<15%)",
   "Authorship & conflict-of-interest declarations signed",
 ];
+
+export const RESEARCH_LIFECYCLE_PHASES = [
+  "Proposal",
+  "Adviser Review",
+  "Ethics Review",
+  "Data Collection",
+  "Data Analysis",
+  "Manuscript Preparation",
+  "Research Completion",
+];
+
+export const RESOURCE_CATEGORIES = [
+  "Research Guidelines",
+  "Research Templates",
+  "Publication Guidelines",
+  "Institutional Research Policies",
+  "Research Forms",
+  "Relevant Learning Materials",
+];
+
+export function canAccessAdminDashboard(role: string): boolean {
+  return (
+    role === "Faculty Adviser" ||
+    role === "Graduate Program Coordinator" ||
+    role === "Research Administrator" ||
+    role === "System Administrator"
+  );
+}
+
+export function canManageUsers(role: string): boolean {
+  return (
+    role === "Graduate Program Coordinator" ||
+    role === "Research Administrator" ||
+    role === "System Administrator"
+  );
+}
+
+export function getRolePermissions(role: SystemRole): string[] {
+  switch (role) {
+    case "Graduate Student":
+      return [
+        "View & update own Student Dashboard and Research Progress Tracker",
+        "Manage personal manuscripts, submission dates, and readiness checklists",
+        "Record adviser consultations, feedback replies, and follow-up activities",
+        "Download templates, forms, and policies from Research Resource Repository",
+      ];
+    case "Faculty Adviser":
+      return [
+        "Monitor assigned advisees' research progress and completion milestones",
+        "Review manuscripts, log consultation records, and issue section feedback",
+        "Access Administrative Dashboard cohort tracking for assigned students",
+        "Upload mentorship guides and forms to Research Resource Repository",
+      ];
+    case "Graduate Program Coordinator":
+      return [
+        "Consolidated monitoring across graduate program cohorts",
+        "Review publication readiness, completion statistics, and program reports",
+        "Manage student & adviser assignments in User & Access Management",
+        "Collect pilot evaluation feedback for program-level improvements",
+      ];
+    case "Research Administrator":
+      return [
+        "Institution-wide research progress and publication status monitoring",
+        "Generate program-level & institutional administrative reports",
+        "Manage institutional research policies, REC forms, and guidelines",
+        "Audit user access and review platform evaluation metrics",
+      ];
+    case "System Administrator":
+      return [
+        "Full unrestricted access across all 8 GRPMIS functional modules",
+        "Provision accounts, assign system roles, and toggle user access status",
+        "Export/restore full database backups and monitor live security audit logs",
+        "Manage platform configuration, privacy controls, and pilot deployment",
+      ];
+  }
+}
 
 export function deriveInitials(name: string): string {
   const parts = name
@@ -58,22 +134,23 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
       email,
       full_name: derived.full_name,
       initials: derived.initials,
-      role: "Graduate Researcher",
+      role: "Graduate Student",
       program: "Master of Science in Education · Thesis Track",
     },
-    research_progress: 83,
+    research_progress: 71,
     readiness_score: 75,
     feedback_reviewed: false,
     strict_privacy: true,
     email_updates: true,
     notifications_read: false,
     progress_items: [
-      { id: 1, label: "Chapter 1 · Introduction & Research Problem", value: 100, status: "Complete", tone: "emerald" },
-      { id: 2, label: "Chapter 2 · Review of Related Literature", value: 100, status: "Complete", tone: "emerald" },
-      { id: 3, label: "REC Ethics Clearance & Instrument Validation", value: 100, status: "Complete", tone: "emerald" },
-      { id: 4, label: "Chapter 3 · Research Methodology & Design", value: 88, status: "In progress", tone: "blue" },
-      { id: 5, label: "Data Collection & Fieldwork Execution", value: 72, status: "In progress", tone: "blue" },
-      { id: 6, label: "Chapter 4–5 · Statistical Analysis & Discussion", value: 38, status: "In progress", tone: "amber" },
+      { id: 1, label: "Research Proposal Status", value: 100, status: "Complete", tone: "emerald" },
+      { id: 2, label: "Adviser Review & Endorsement", value: 100, status: "Complete", tone: "emerald" },
+      { id: 3, label: "Ethics Review Status (REC)", value: 100, status: "Complete", tone: "emerald" },
+      { id: 4, label: "Data Collection Status", value: 76, status: "In progress", tone: "blue" },
+      { id: 5, label: "Data Analysis Status", value: 58, status: "In progress", tone: "blue" },
+      { id: 6, label: "Manuscript Preparation", value: 45, status: "In progress", tone: "amber" },
+      { id: 7, label: "Research Completion & Defense", value: 20, status: "In progress", tone: "amber" },
     ],
     research_topics: [
       {
@@ -96,7 +173,7 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         ethics_code: "CHMSU-REC-2026-089",
         abstract:
           "Evaluates Dublin Core metadata compliance, faculty archiving practices, and long-term digital preservation workflows across regional higher education libraries to inform CHMSU open-science policy.",
-        phase: "Analysis",
+        phase: "Data Analysis",
         progress: 64,
         updated_at: "2026-12-01 16:40",
       },
@@ -120,7 +197,7 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         ethics_code: "CHMSU-REC-2025-214",
         abstract:
           "Completed descriptive-correlational study identifying key adviser communication practices that significantly predict on-time thesis completion rates.",
-        phase: "Completed",
+        phase: "Research Completion",
         progress: 100,
         updated_at: "2026-09-18 15:05",
       },
@@ -134,6 +211,10 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         manuscript_type: "Journal Article",
         status: "Under Peer Review",
         target_date: "2026-12-18",
+        submission_date: "2026-11-12",
+        review_status: "External Peer Review (2 Reviewers)",
+        revision_status: "Minor Revision Pending",
+        publication_date: "",
         doi: "10.5281/pjemr.2026.0142",
         checks: [true, true, true, true, true],
       },
@@ -145,6 +226,10 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         manuscript_type: "Conference Paper",
         status: "Internal Review",
         target_date: "2027-01-25",
+        submission_date: "",
+        review_status: "Adviser Pre-Submission Screening",
+        revision_status: "Formatting Check",
+        publication_date: "",
         doi: "",
         checks: [true, true, true, true, false],
       },
@@ -156,6 +241,10 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         manuscript_type: "Journal Article",
         status: "Drafting",
         target_date: "2027-03-10",
+        submission_date: "",
+        review_status: "Not yet submitted",
+        revision_status: "None",
+        publication_date: "",
         doi: "",
         checks: [true, true, false, false, false],
       },
@@ -167,6 +256,10 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         manuscript_type: "Journal Article",
         status: "Published",
         target_date: "2026-08-30",
+        submission_date: "2026-05-14",
+        review_status: "Accepted & Proofed",
+        revision_status: "Completed",
+        publication_date: "2026-08-30",
         doi: "10.5281/chmsu.grj.2026.1402",
         checks: [true, true, true, true, true],
       },
@@ -174,10 +267,10 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
     milestones: [
       { id: 1, date: "12", month: "SEP", title: "Thesis proposal defense approved", meta: "Passed with minor revisions · Panel A", status: "Scheduled", completed: true },
       { id: 2, date: "28", month: "OCT", title: "REC ethics clearance certificate issued", meta: "Protocol CHMSU-REC-2026-041", status: "Priority", completed: true },
-      { id: 3, date: "18", month: "NOV", title: "Submit revised Chapter 3 methodology", meta: "Due in 3 days · Upload to adviser portal", status: "Priority", completed: false },
+      { id: 3, date: "18", month: "NOV", title: "Submit revised Chapter 3 methodology", meta: "Due in 3 days · Revision deadline", status: "Priority", completed: false },
       { id: 4, date: "24", month: "NOV", title: "Adviser consultation & dataset audit", meta: "10:00 AM · Graduate Research Hub Room 204", status: "Scheduled", completed: false },
       { id: 5, date: "06", month: "DEC", title: "Graduate research colloquium", meta: "15-minute oral presentation slot", status: "Upcoming", completed: false },
-      { id: 6, date: "14", month: "DEC", title: "Statistical validation with consultant", meta: "2:00 PM · SPSS/R output verification", status: "Scheduled", completed: false },
+      { id: 6, date: "14", month: "DEC", title: "PJEMR manuscript minor revision upload", meta: "Publication requirement · Due Dec 14", status: "Priority", completed: false },
       { id: 7, date: "22", month: "JAN", title: "Pre-oral defense manuscript submission", meta: "Submit 4 bound copies to Graduate Office", status: "Priority", completed: false },
     ],
     feedback: [
@@ -226,12 +319,117 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         reply: "Integrated three 2025 ASEAN peer-reviewed studies and updated APA 7th references.",
       },
     ],
+    consultations: [
+      {
+        id: 1,
+        adviser_name: "Dr. Roberto Reyes",
+        date_label: "Nov 24, 2026 · 10:00 AM",
+        modality: "In-Person · Graduate Research Hub",
+        topic: "Chapter 3 Sampling & Conceptual Framework Alignment",
+        notes: "Reviewed quasi-experimental group matching and verified instrument administration schedule.",
+        follow_up: "Revise Table 4 moderator variables and re-upload Chapter 3 PDF.",
+        completed: false,
+      },
+      {
+        id: 2,
+        adviser_name: "Prof. Miguel Santos",
+        date_label: "Nov 10, 2026 · 2:00 PM",
+        modality: "Online · Google Meet",
+        topic: "ANCOVA Normality & Effect Size Diagnostics",
+        notes: "Walked through SPSS/R scripts for Shapiro-Wilk and Levene's homogeneity checks.",
+        follow_up: "Attach diagnostic appendix tables to Chapter 4 draft.",
+        completed: true,
+      },
+    ],
+    resources: [
+      {
+        id: 1,
+        title: "CHMSU Graduate Thesis & Dissertation Formatting Manual",
+        category: "Research Guidelines",
+        file_type: "PDF Guide",
+        description: "Official institutional style guide covering margins, pagination, preliminary pages, and APA 7th edition citations.",
+        version: "v2026.2",
+        updated_at: "2026-10-12",
+        content_preview:
+          "# CHMSU Graduate Thesis Formatting Standard\n- Margins: 1.5 in left, 1.0 in top/right/bottom\n- Font: Times New Roman 12pt or Public Sans 11pt\n- Citation Style: APA 7th Edition\n- Required Sections: Title Page, Approval Sheet, Abstract, Chapters 1-5, References, Appendices.",
+      },
+      {
+        id: 2,
+        title: "IMRaD & Thesis Proposal Manuscript Template",
+        category: "Research Templates",
+        file_type: "DOCX / MD",
+        description: "Structured graduate proposal and IMRaD manuscript template with pre-formatted headings, abstract limits, and tables.",
+        version: "v2026.1",
+        updated_at: "2026-09-25",
+        content_preview:
+          "# Graduate Research Proposal Template\n## Chapter 1: Introduction\n- Background of the Study\n- Statement of the Problem\n- Conceptual Framework\n## Chapter 2: Review of Related Literature\n## Chapter 3: Methodology\n- Research Design, Respondents, Instrument Validity & Reliability, Ethical Considerations.",
+      },
+      {
+        id: 3,
+        title: "CHMSU Journal Submission & Peer-Review Guidelines",
+        category: "Publication Guidelines",
+        file_type: "PDF Guide",
+        description: "Checklist for Scopus/CHED-recognized journal targeting, similarity thresholds (<15%), and peer-review response letters.",
+        version: "v2026.1",
+        updated_at: "2026-11-04",
+        content_preview:
+          "# Publication & Peer-Review Guidelines\n1. Verify target journal indexing (CHED / ASEAN Citation Index / Scopus).\n2. Ensure plagiarism similarity index is below 15%.\n3. Prepare itemized Response to Reviewers matrix for revisions.",
+      },
+      {
+        id: 4,
+        title: "Research Ethics Committee (REC) Protocol & Data Privacy Policy",
+        category: "Institutional Research Policies",
+        file_type: "Policy Doc",
+        description: "University policy on human participant consent, anonymization, data retention, and Data Privacy Act (RA 10173) compliance.",
+        version: "v2025.4",
+        updated_at: "2026-08-19",
+        content_preview:
+          "# Institutional Research Ethics & Privacy Policy\n- All studies involving human participants require REC clearance prior to fieldwork.\n- Store informed consent forms securely and strip direct identifiers from analytic datasets.",
+      },
+      {
+        id: 5,
+        title: "REC Form 2A · Ethics Clearance & Adviser Endorsement Form",
+        category: "Research Forms",
+        file_type: "Fillable Form",
+        description: "Official routing form required before proposal defense and ethics board evaluation.",
+        version: "v2026.1",
+        updated_at: "2026-10-01",
+        content_preview:
+          "# REC Form 2A — Ethics Clearance Application\n- Researcher Name:\n- Graduate Program:\n- Research Title:\n- Assigned Adviser Signature:\n- Attached Instruments & Consent Form Checklist.",
+      },
+      {
+        id: 6,
+        title: "Quantitative & Qualitative Data Analysis Workshop Pack",
+        category: "Relevant Learning Materials",
+        file_type: "Workshop Deck",
+        description: "Applied reference covering Cronbach's alpha, Shapiro-Wilk tests, ANCOVA, and Braun & Clarke thematic coding.",
+        version: "v2026.1",
+        updated_at: "2026-11-18",
+        content_preview:
+          "# Graduate Data Analysis Reference\n- Reliability: Cronbach's alpha >= 0.70\n- Parametric tests: Verify normality (Shapiro-Wilk) and homogeneity (Levene).\n- Qualitative rigor: Member checking and inter-coder agreement.",
+      },
+    ],
+    managed_users: [
+      { id: 1, full_name: derived.full_name, email, role: "Graduate Student", program: "Master of Science in Education", active: true, research_progress: 71, research_stage: "Data Collection", publication_status: "Under Peer Review" },
+      { id: 2, full_name: "Maria Clarisse Villanueva", email: "mc.villanueva@chmsu.edu.ph", role: "Graduate Student", program: "Master of Science in Information Technology", active: true, research_progress: 91, research_stage: "Manuscript Preparation", publication_status: "Accepted" },
+      { id: 3, full_name: "Paolo Lorenzo Navarro", email: "pl.navarro@chmsu.edu.ph", role: "Graduate Student", program: "Master of Public Administration", active: true, research_progress: 58, research_stage: "Ethics Review", publication_status: "Drafting" },
+      { id: 4, full_name: "Angela Mae Bautista", email: "am.bautista@chmsu.edu.ph", role: "Graduate Student", program: "Doctor of Philosophy in Education", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
+      { id: 5, full_name: "Dr. Roberto Reyes", email: "roberto.reyes@chmsu.edu.ph", role: "Faculty Adviser", program: "College of Education", active: true, research_progress: 100, research_stage: "Adviser Review", publication_status: "Published" },
+      { id: 6, full_name: "Dr. Andrea Lim", email: "andrea.lim@chmsu.edu.ph", role: "Graduate Program Coordinator", program: "Graduate School Office", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
+      { id: 7, full_name: "Dr. Elena Soriano", email: "elena.soriano@chmsu.edu.ph", role: "Research Administrator", program: "Research & Development Office", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
+      { id: 8, full_name: "Engr. Marco Tolentino", email: "sysadmin@chmsu.edu.ph", role: "System Administrator", program: "MIS & ICT Services", active: true, research_progress: 100, research_stage: "Research Completion", publication_status: "Published" },
+    ],
+    evaluations: [
+      { id: 1, respondent_role: "Graduate Student", program: "Master of Science in Education", functionality: 5, usability: 5, accessibility: 4, performance: 5, security: 5, usefulness: 5, acceptance: 5, comments: "Centralizes chapter tracking and adviser feedback in one dashboard.", created_at: "2026-12-02 10:15" },
+      { id: 2, respondent_role: "Faculty Adviser", program: "College of Education", functionality: 5, usability: 4, accessibility: 5, performance: 5, security: 5, usefulness: 5, acceptance: 5, comments: "Consultation records and revision logs reduce email back-and-forth.", created_at: "2026-12-03 14:20" },
+      { id: 3, respondent_role: "Graduate Program Coordinator", program: "Graduate School Office", functionality: 5, usability: 5, accessibility: 4, performance: 4, security: 5, usefulness: 5, acceptance: 5, comments: "Program-level completion charts are helpful for accreditation reviews.", created_at: "2026-12-04 09:40" },
+    ],
     reports: [
       {
         id: 1,
         title: "Mid-Semester Graduate Progress Snapshot",
         report_type: "Semester Progress Summary",
-        research_progress: 74,
+        research_progress: 68,
         readiness_score: 68,
         completed_milestones: 2,
         notes: "Proposal approved by panel; REC ethics clearance issued; pilot data collection completed across two sections.",
@@ -241,7 +439,7 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         id: 2,
         title: "Advisory Panel Consultation Packet — Cycle 2",
         report_type: "Adviser Review Packet",
-        research_progress: 80,
+        research_progress: 70,
         readiness_score: 72,
         completed_milestones: 2,
         notes: "Compiled Chapter 3 revisions, reliability test tables, and statistical analysis plan for Dr. Reyes and Prof. Santos.",
@@ -251,8 +449,8 @@ export function createSeedState(email = "jhey.ebro@chmsu.edu.ph"): DashboardStat
         id: 3,
         title: "Q4 Journal Submission Readiness Dossier",
         report_type: "Publication Readiness Dossier",
-        research_progress: 83,
-        readiness_score: 80,
+        research_progress: 71,
+        readiness_score: 75,
         completed_milestones: 2,
         notes: "PJEMR manuscript passed similarity check (9%) and entered external peer review.",
         created_at: "2026-12-01 09:15",
@@ -288,7 +486,13 @@ export function loadLocalState(email?: string): DashboardState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DashboardState;
-      if (parsed && parsed.user && Array.isArray(parsed.research_topics) && Array.isArray(parsed.publications)) {
+      if (
+        parsed &&
+        parsed.user &&
+        Array.isArray(parsed.research_topics) &&
+        Array.isArray(parsed.resources) &&
+        Array.isArray(parsed.managed_users)
+      ) {
         return recalcMetrics(parsed);
       }
     }
@@ -327,21 +531,21 @@ export function loadAuditLog(): AuditEntry[] {
   return [
     {
       id: 1,
-      action: "Institutional workspace initialized with CHMSU privacy safeguards",
+      action: "Institutional workspace initialized with CHMSU role-based access & privacy safeguards",
       module: "Security",
-      timestamp: "2026-12-03 08:30",
+      timestamp: "2026-12-06 08:30",
     },
     {
       id: 2,
       action: "Ethics clearance protocol CHMSU-REC-2026-041 verified",
       module: "My Research",
-      timestamp: "2026-12-02 15:10",
+      timestamp: "2026-12-05 15:10",
     },
     {
       id: 3,
       action: "PJEMR manuscript moved to Under Peer Review",
       module: "Publications",
-      timestamp: "2026-12-01 09:15",
+      timestamp: "2026-12-04 09:15",
     },
   ];
 }

@@ -3,25 +3,37 @@ import {
   getStoredToken,
   grpmisApi,
   setStoredToken,
+  SYSTEM_ROLES,
+  type CreateConsultationPayload,
+  type CreateEvaluationPayload,
   type CreateFeedbackPayload,
+  type CreateManagedUserPayload,
   type CreateMilestonePayload,
   type CreatePublicationPayload,
+  type CreateResourcePayload,
   type CreateTopicPayload,
   type DashboardState,
   type GenerateReportPayload,
   type ProfileUpdatePayload,
+  type SystemRole,
+  type UpdateManagedUserPayload,
   type UpdatePublicationPayload,
   type UpdateTopicPayload,
 } from "./api/grpmis";
+import AccessManagementView from "./components/AccessManagementView";
+import AdminDashboardView from "./components/AdminDashboardView";
 import CollaborationView from "./components/CollaborationView";
 import { Action, Icon, Modal, type IconName } from "./components/Icons";
 import MilestonesView from "./components/MilestonesView";
 import PublicationsView from "./components/PublicationsView";
 import ReportsView from "./components/ReportsView";
 import ResearchView from "./components/ResearchView";
+import ResourcesView from "./components/ResourcesView";
 import SystemFunctionsView from "./components/SystemFunctionsView";
 import {
   appendAuditLog,
+  canAccessAdminDashboard,
+  canManageUsers,
   createSeedState,
   deriveInitials,
   loadAuditLog,
@@ -33,36 +45,57 @@ import {
   type AuditEntry,
 } from "./store/localStore";
 
-const navItems: { label: string; icon: IconName; subtitle: string }[] = [
+const navItems: {
+  label: string;
+  icon: IconName;
+  subtitle: string;
+  requiresAdmin?: boolean;
+}[] = [
   {
     label: "Dashboard",
     icon: "grid",
-    subtitle: "Review your research progress, publication readiness, and upcoming requirements.",
+    subtitle: "Centralized view of your research title, current stage, milestones, pending tasks, feedback, and publication status.",
   },
   {
     label: "My Research",
     icon: "research",
-    subtitle: "Manage registered research topics, ethics clearances, and chapter-by-chapter progress.",
+    subtitle: "Track proposal, adviser review, ethics review, data collection, analysis, manuscript preparation, and completion.",
   },
   {
     label: "Publications",
     icon: "publication",
-    subtitle: "Track journal and conference manuscripts, submission status, and readiness checklists.",
+    subtitle: "Organize manuscripts, target journals, submission/review/revision dates, acceptance status, and publication checklists.",
   },
   {
     label: "Milestones",
     icon: "milestone",
-    subtitle: "Schedule and track defense dates, chapter submissions, and academic deadlines.",
+    subtitle: "Schedule and track defense dates, chapter deadlines, ethics requirements, and research milestones.",
   },
   {
     label: "Adviser Collaboration",
     icon: "people",
-    subtitle: "Review panel recommendations, log consultations, and submit revision responses.",
+    subtitle: "Manage adviser assignment, consultation records, adviser feedback, and follow-up activities.",
+  },
+  {
+    label: "Resource Repository",
+    icon: "folder",
+    subtitle: "Access research guidelines, templates, publication standards, institutional policies, REC forms, and learning materials.",
   },
   {
     label: "Reports",
     icon: "report",
     subtitle: "Generate timestamped institutional progress snapshots and export Markdown or CSV.",
+  },
+  {
+    label: "Admin Dashboard",
+    icon: "sliders",
+    subtitle: "Consolidated cohort monitoring, program-level completion statistics, student research status, and pilot evaluation.",
+    requiresAdmin: true,
+  },
+  {
+    label: "Access Management",
+    icon: "lock",
+    subtitle: "Role-based access control across Graduate Students, Faculty Advisers, Program Coordinators, and Administrators.",
   },
   {
     label: "System Functions",
@@ -119,10 +152,10 @@ function LoginView({ onLogin }: { onLogin: (email: string, password: string) => 
             CHMSU institutional access
           </div>
           <div className="mt-6 font-display text-4xl font-extrabold leading-tight tracking-tight text-slate-950 xl:text-5xl">
-            Research progress, publication readiness, and collaboration in one secure workspace.
+            Research progress, publication readiness, and mentorship in one centralized workspace.
           </div>
           <div className="mt-5 max-w-lg text-base leading-7 text-slate-500">
-            A privacy-conscious information system supporting graduate researchers and authorized academic personnel at Carlos Hilado Memorial State University.
+            A role-based information system supporting graduate students, faculty advisers, program coordinators, and research administrators at Carlos Hilado Memorial State University.
           </div>
 
           <div className="mt-10 grid grid-cols-2 gap-4">
@@ -130,18 +163,18 @@ function LoginView({ onLogin }: { onLogin: (email: string, password: string) => 
               <div className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
                 <Icon name="research" />
               </div>
-              <div className="mt-4 text-sm font-bold text-slate-800">Documented progress</div>
+              <div className="mt-4 text-sm font-bold text-slate-800">Progress & Resource Hub</div>
               <div className="mt-1 text-xs leading-5 text-slate-500">
-                Maintain structured research topics, chapters, and milestone records.
+                Track ethics, data collection, milestones, templates, and REC forms.
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white/80 p-5 shadow-sm backdrop-blur">
               <div className="flex size-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
                 <Icon name="publication" />
               </div>
-              <div className="mt-4 text-sm font-bold text-slate-800">Publication support</div>
+              <div className="mt-4 text-sm font-bold text-slate-800">Publication & Admin Tools</div>
               <div className="mt-1 text-xs leading-5 text-slate-500">
-                Assess manuscript readiness and track submissions for journal publication.
+                Monitor journal submissions, consultations, and program-level reports.
               </div>
             </div>
           </div>
@@ -219,7 +252,7 @@ function LoginView({ onLogin }: { onLogin: (email: string, password: string) => 
             <div className="mt-6 flex items-start gap-3 rounded-xl bg-slate-50 p-4">
               <Icon name="shield" className="mt-0.5 size-4 shrink-0 text-emerald-700" />
               <div className="text-[11px] leading-5 text-slate-500">
-                Access is restricted to authorized users. Activity may be logged in accordance with university privacy and information security policies.
+                Access is governed by role-based security controls. Activity is logged in accordance with university privacy policies.
               </div>
             </div>
           </div>
@@ -244,9 +277,9 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [activePanel, setActivePanel] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [reminderFilter, setReminderFilter] = useState("All");
   const [auditLog, setAuditLog] = useState<AuditEntry[]>(() => loadAuditLog());
 
-  // Settings form drafts
   const [draftName, setDraftName] = useState("");
   const [draftRole, setDraftRole] = useState("");
   const [draftProgram, setDraftProgram] = useState("");
@@ -271,7 +304,6 @@ export default function App() {
       });
   }, []);
 
-  // Global Ctrl+K / Cmd+K shortcut for search
   useEffect(() => {
     if (!isAuthenticated) return;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -564,7 +596,7 @@ export default function App() {
           ...prev.feedback,
         ],
       }),
-      "Collaboration note saved",
+      "Adviser feedback saved",
     );
   };
 
@@ -600,6 +632,133 @@ export default function App() {
         feedback: prev.feedback.filter((f) => f.id !== id),
       }),
       "Feedback entry removed",
+    );
+  };
+
+  const handleAssignAdviser = async (adviser: string) => {
+    const leadTopic = state.research_topics[0];
+    if (!leadTopic) return;
+    await handleUpdateTopic(leadTopic.id, { adviser });
+  };
+
+  const handleCreateConsultation = async (payload: CreateConsultationPayload) => {
+    await runMutation(
+      () => grpmisApi.createConsultation(payload),
+      (prev) => ({
+        ...prev,
+        consultations: [
+          { id: nextId(prev.consultations), ...payload, completed: false },
+          ...prev.consultations,
+        ],
+      }),
+      "Consultation record logged",
+    );
+  };
+
+  const handleToggleConsultation = async (id: number) => {
+    await runMutation(
+      () => grpmisApi.toggleConsultation(id),
+      (prev) => ({
+        ...prev,
+        consultations: prev.consultations.map((c) =>
+          c.id === id ? { ...c, completed: !c.completed } : c,
+        ),
+      }),
+      "Consultation follow-up updated",
+    );
+  };
+
+  const handleDeleteConsultation = async (id: number) => {
+    await runMutation(
+      () => grpmisApi.deleteConsultation(id),
+      (prev) => ({
+        ...prev,
+        consultations: prev.consultations.filter((c) => c.id !== id),
+      }),
+      "Consultation record deleted",
+    );
+  };
+
+  const handleCreateResource = async (payload: CreateResourcePayload) => {
+    await runMutation(
+      () => grpmisApi.createResource(payload),
+      (prev) => ({
+        ...prev,
+        resources: [
+          {
+            id: nextId(prev.resources),
+            ...payload,
+            updated_at: new Date().toISOString().slice(0, 10),
+          },
+          ...prev.resources,
+        ],
+      }),
+      "Resource published to repository",
+    );
+  };
+
+  const handleDeleteResource = async (id: number) => {
+    await runMutation(
+      () => grpmisApi.deleteResource(id),
+      (prev) => ({
+        ...prev,
+        resources: prev.resources.filter((r) => r.id !== id),
+      }),
+      "Resource removed",
+    );
+  };
+
+  const handleCreateManagedUser = async (payload: CreateManagedUserPayload) => {
+    await runMutation(
+      () => grpmisApi.createManagedUser(payload),
+      (prev) => ({
+        ...prev,
+        managed_users: [
+          ...prev.managed_users,
+          { id: nextId(prev.managed_users), ...payload, active: true },
+        ],
+      }),
+      `User "${payload.full_name}" added (${payload.role})`,
+    );
+  };
+
+  const handleUpdateManagedUser = async (id: number, payload: UpdateManagedUserPayload) => {
+    await runMutation(
+      () => grpmisApi.updateManagedUser(id, payload),
+      (prev) => ({
+        ...prev,
+        managed_users: prev.managed_users.map((u) => (u.id === id ? { ...u, ...payload } : u)),
+      }),
+      "User record updated",
+    );
+  };
+
+  const handleDeleteManagedUser = async (id: number) => {
+    await runMutation(
+      () => grpmisApi.deleteManagedUser(id),
+      (prev) => ({
+        ...prev,
+        managed_users: prev.managed_users.filter((u) => u.id !== id),
+      }),
+      "User removed from directory",
+    );
+  };
+
+  const handleCreateEvaluation = async (payload: CreateEvaluationPayload) => {
+    await runMutation(
+      () => grpmisApi.createEvaluation(payload),
+      (prev) => ({
+        ...prev,
+        evaluations: [
+          {
+            id: nextId(prev.evaluations),
+            ...payload,
+            created_at: new Date().toISOString().slice(0, 16).replace("T", " "),
+          },
+          ...prev.evaluations,
+        ],
+      }),
+      "Pilot evaluation submitted",
     );
   };
 
@@ -670,9 +829,16 @@ export default function App() {
           },
         };
       },
-      "Profile and settings saved",
+      `Active profile updated (${payload.role || state.user.role})`,
     );
     setActivePanel(null);
+  };
+
+  const handleSwitchActiveRole = async (role: SystemRole) => {
+    await handleSaveProfile({ role });
+    if (!canAccessAdminDashboard(role) && activeNav === "Admin Dashboard") {
+      setActiveNav("Dashboard");
+    }
   };
 
   const openSettings = () => {
@@ -686,17 +852,108 @@ export default function App() {
     return <LoginView onLogin={handleLogin} />;
   }
 
+  const hasAdminAccess = canAccessAdminDashboard(state.user.role);
+  const visibleNavItems = navItems.filter((item) => !item.requiresAdmin || hasAdminAccess);
   const pendingFeedbackCount = state.feedback.filter((f) => !f.acknowledged).length;
   const completedMilestonesCount = state.milestones.filter((m) => m.completed).length;
   const activeMilestones = state.milestones.filter((m) => !m.completed);
+  const pendingConsultations = state.consultations.filter((c) => !c.completed);
   const currentNavMeta = navItems.find((n) => n.label === activeNav) ?? navItems[0];
   const ringDegrees = Math.round((state.readiness_score / 100) * 360);
+  const leadTopic = state.research_topics[0];
+  const leadPublication = state.publications[0];
 
-  // Build live global search index
+  // Categorized Notification & Reminder System (Requirement F)
+  const categorizedReminders = [
+    ...activeMilestones.map((m) => ({
+      id: `ms-${m.id}`,
+      category: m.meta.toLowerCase().includes("revision")
+        ? "Revision Deadlines"
+        : m.meta.toLowerCase().includes("publication")
+          ? "Publication Requirements"
+          : m.title.toLowerCase().includes("ethics")
+            ? "Ethics Requirements"
+            : "Research Deadlines",
+      title: m.title,
+      detail: `${m.month} ${m.date} · ${m.meta}`,
+      nav: "Milestones",
+      tone: m.status === "Priority" ? "amber" : "blue",
+    })),
+    ...pendingConsultations.map((c) => ({
+      id: `cons-${c.id}`,
+      category: "Adviser Consultations",
+      title: `Follow-up: ${c.topic}`,
+      detail: `${c.adviser_name} · ${c.follow_up}`,
+      nav: "Adviser Collaboration",
+      tone: "blue",
+    })),
+    ...state.feedback
+      .filter((f) => !f.acknowledged)
+      .map((f) => ({
+        id: `fb-${f.id}`,
+        category: "Revision Deadlines",
+        title: `Adviser feedback from ${f.adviser_name}`,
+        detail: `${f.section} · Action required`,
+        nav: "Adviser Collaboration",
+        tone: "amber",
+      })),
+    ...state.publications
+      .filter((p) => p.status === "Drafting" || p.status === "Internal Review")
+      .map((p) => ({
+        id: `pub-${p.id}`,
+        category: "Manuscript Submission",
+        title: `Prepare submission: ${p.title}`,
+        detail: `${p.journal} · Target ${p.target_date}`,
+        nav: "Publications",
+        tone: "blue",
+      })),
+  ];
+
+  const reminderCategories = [
+    "All",
+    "Research Deadlines",
+    "Adviser Consultations",
+    "Ethics Requirements",
+    "Manuscript Submission",
+    "Revision Deadlines",
+    "Publication Requirements",
+  ];
+
+  const filteredReminders =
+    reminderFilter === "All"
+      ? categorizedReminders
+      : categorizedReminders.filter((r) => r.category === reminderFilter);
+
+  // Pending tasks for Student Dashboard (Requirement A)
+  const pendingTasks = [
+    ...activeMilestones.slice(0, 2).map((m) => ({
+      id: `t-m-${m.id}`,
+      label: m.title,
+      tag: `${m.month} ${m.date}`,
+      nav: "Milestones",
+    })),
+    ...state.feedback
+      .filter((f) => !f.acknowledged)
+      .slice(0, 2)
+      .map((f) => ({
+        id: `t-f-${f.id}`,
+        label: `Review ${f.adviser_name}'s feedback (${f.section})`,
+        tag: "Feedback",
+        nav: "Adviser Collaboration",
+      })),
+    ...pendingConsultations.slice(0, 1).map((c) => ({
+      id: `t-c-${c.id}`,
+      label: c.follow_up,
+      tag: "Follow-up",
+      nav: "Adviser Collaboration",
+    })),
+  ];
+
+  // Global search index
   const searchResults = (() => {
     const q = searchQuery.trim().toLowerCase();
     const items: { label: string; category: string; nav: string }[] = [
-      ...navItems.map((n) => ({ label: n.label, category: "Workspace", nav: n.label })),
+      ...visibleNavItems.map((n) => ({ label: n.label, category: "Workspace", nav: n.label })),
       ...state.research_topics.map((t) => ({
         label: t.title,
         category: `Research · ${t.phase}`,
@@ -711,6 +968,11 @@ export default function App() {
         label: `${m.title} — ${m.month} ${m.date}`,
         category: m.completed ? "Milestone · Completed" : `Milestone · ${m.status}`,
         nav: "Milestones",
+      })),
+      ...state.resources.map((r) => ({
+        label: r.title,
+        category: `Resource · ${r.category}`,
+        nav: "Resource Repository",
       })),
       ...state.feedback.map((f) => ({
         label: `${f.adviser_name}: ${f.section}`,
@@ -743,12 +1005,12 @@ export default function App() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 overflow-y-auto border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${
           mobileNav ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-full flex-col px-4 py-5">
-          <div className="flex items-center gap-3 px-2 pb-7">
+        <div className="flex min-h-full flex-col px-4 py-5">
+          <div className="flex items-center gap-3 px-2 pb-6">
             <div className="logo-mark relative flex size-11 items-center justify-center overflow-hidden rounded-xl bg-blue-950 text-white shadow-lg shadow-blue-950/20">
               <span className="relative z-10 font-display text-lg font-extrabold tracking-tight">GR</span>
             </div>
@@ -762,18 +1024,18 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+          <div className="mb-2.5 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
             Workspace
           </div>
           <nav className="space-y-1">
-            {navItems.map((item) => (
+            {visibleNavItems.map((item) => (
               <Action
                 key={item.label}
                 onClick={() => {
                   setActiveNav(item.label);
                   setMobileNav(false);
                 }}
-                className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                className={`group flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold transition-colors ${
                   activeNav === item.label
                     ? "bg-blue-950 text-white shadow-md shadow-blue-950/10"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
@@ -781,13 +1043,13 @@ export default function App() {
               >
                 <Icon
                   name={item.icon}
-                  className={`size-[19px] ${
+                  className={`size-[18px] shrink-0 ${
                     activeNav === item.label
                       ? "text-amber-300"
                       : "text-slate-400 group-hover:text-blue-700"
                   }`}
                 />
-                <span>{item.label}</span>
+                <span className="truncate">{item.label}</span>
                 {item.label === "Adviser Collaboration" && pendingFeedbackCount > 0 && (
                   <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
                     {pendingFeedbackCount}
@@ -797,37 +1059,35 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="mt-auto">
-            <div className="mb-4 rounded-2xl bg-blue-50 p-4">
-              <div className="mb-3 flex size-9 items-center justify-center rounded-lg bg-blue-950 text-amber-300">
-                <Icon name="shield" className="size-5" />
+          <div className="mt-auto pt-5">
+            <div className="mb-3 rounded-2xl bg-blue-50 p-3.5">
+              <div className="mb-2 flex items-center gap-2 text-xs font-bold text-blue-950">
+                <Icon name="shield" className="size-4 text-blue-700" />
+                {state.strict_privacy ? "Data protection active" : "Standard access"}
               </div>
-              <div className="text-sm font-bold text-blue-950">
-                {state.strict_privacy ? "Data protection enabled" : "Standard access mode"}
-              </div>
-              <div className="mt-1 text-xs leading-5 text-slate-500">
-                Role-based access and institutional privacy safeguards are active.
+              <div className="text-[11px] leading-4 text-slate-500">
+                Role: <strong className="text-slate-700">{state.user.role}</strong>
               </div>
               <Action
                 onClick={() => setActivePanel("privacy")}
-                className="mt-3 flex items-center gap-1 text-xs font-bold text-blue-700"
+                className="mt-2 flex items-center gap-1 text-[11px] font-bold text-blue-700"
               >
-                Review privacy controls <Icon name="arrow" className="size-3.5" />
+                Privacy controls <Icon name="arrow" className="size-3" />
               </Action>
             </div>
             <Action
               onClick={openSettings}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
             >
-              <Icon name="settings" className="size-[19px] text-slate-400" /> Settings & Profile
+              <Icon name="settings" className="size-[18px] text-slate-400" /> Settings & Profile
             </Action>
-            <div className="mt-3 flex items-center gap-3 border-t border-slate-100 px-2 pt-4">
+            <div className="mt-3 flex items-center gap-3 border-t border-slate-100 px-2 pt-3">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-200 text-xs font-extrabold text-amber-950">
                 {state.user.initials}
               </div>
               <div className="min-w-0">
                 <div className="truncate text-sm font-bold">{state.user.full_name}</div>
-                <div className="truncate text-xs text-slate-400">{state.user.role}</div>
+                <div className="truncate text-[11px] text-slate-400">{state.user.role}</div>
               </div>
               <Action
                 label="Sign out"
@@ -870,8 +1130,8 @@ export default function App() {
             className="hidden min-w-0 items-center gap-3 rounded-xl bg-slate-100 px-3 py-2 md:flex md:w-72 xl:w-96"
           >
             <Icon name="search" className="size-4 text-slate-400" />
-            <span className="text-sm text-slate-400">
-              Search topics, publications, milestones...
+            <span className="truncate text-sm text-slate-400">
+              Search topics, resources, manuscripts...
             </span>
             <span className="ml-auto rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
               Ctrl K
@@ -879,11 +1139,17 @@ export default function App() {
           </Action>
 
           <div className="ml-auto flex items-center gap-2">
+            <Action
+              onClick={() => setActiveNav("Access Management")}
+              className="hidden rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-900 hover:bg-blue-100 md:inline-flex"
+            >
+              Role: {state.user.role}
+            </Action>
             <span
               className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold sm:inline-flex ${
                 backendConnected
                   ? "bg-emerald-50 text-emerald-700"
-                  : "bg-blue-50 text-blue-700"
+                  : "bg-slate-100 text-slate-600"
               }`}
             >
               <span
@@ -891,7 +1157,7 @@ export default function App() {
                   backendConnected ? "bg-emerald-500" : "bg-blue-500"
                 }`}
               />
-              {backendConnected ? "API Synced" : "Local Sync Active"}
+              {backendConnected ? "API Synced" : "Local Sync"}
             </span>
             <Action
               onClick={() => setActivePanel("notifications")}
@@ -899,10 +1165,9 @@ export default function App() {
               className="relative rounded-xl p-2.5 text-slate-500 hover:bg-slate-100"
             >
               <Icon name="bell" className="size-5" />
-              {!state.notifications_read &&
-                (pendingFeedbackCount > 0 || activeMilestones.length > 0) && (
-                  <span className="absolute right-2 top-2 size-2 rounded-full border-2 border-white bg-amber-500" />
-                )}
+              {!state.notifications_read && categorizedReminders.length > 0 && (
+                <span className="absolute right-2 top-2 size-2 rounded-full border-2 border-white bg-amber-500" />
+              )}
             </Action>
             <div className="mx-2 hidden h-7 w-px bg-slate-200 sm:block" />
             <div className="hidden text-right sm:block">
@@ -917,7 +1182,7 @@ export default function App() {
           <section className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div>
               <div className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-blue-700">
-                {activeNav === "Dashboard" ? "Graduate Research Dashboard" : "GRPMIS Workspace"}
+                {activeNav === "Dashboard" ? "Student Research Dashboard" : "GRPMIS Workspace"}
               </div>
               <div className="font-display text-3xl font-extrabold tracking-tight text-slate-950 md:text-4xl">
                 {activeNav === "Dashboard" ? `Welcome, ${state.user.full_name}.` : activeNav}
@@ -945,16 +1210,55 @@ export default function App() {
             </div>
           </section>
 
-          {/* Active Workspace Body */}
+          {/* A. Student Dashboard */}
           {activeNav === "Dashboard" && (
             <>
+              {/* Active Project Banner */}
+              {leadTopic && (
+                <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-blue-100 bg-white p-5 shadow-sm md:flex-row md:items-center">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                      <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-blue-800">
+                        {leadTopic.category}
+                      </span>
+                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800">
+                        Current Stage: {leadTopic.phase}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">
+                        {leadTopic.ethics_code}
+                      </span>
+                    </div>
+                    <h2 className="mt-2 font-display text-lg font-extrabold text-slate-950">
+                      {leadTopic.title}
+                    </h2>
+                    <div className="mt-1 text-xs text-slate-500">
+                      Assigned Adviser: <strong className="text-slate-700">{leadTopic.adviser}</strong> · {state.user.program}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <Action
+                      onClick={() => setActiveNav("Resource Repository")}
+                      className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      Resource Repository
+                    </Action>
+                    <Action
+                      onClick={() => setActiveNav("My Research")}
+                      className="rounded-xl bg-blue-950 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-900"
+                    >
+                      Open Tracker
+                    </Action>
+                  </div>
+                </div>
+              )}
+
               <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   {
                     icon: "research" as IconName,
                     label: "Research progress",
                     value: `${state.research_progress}%`,
-                    note: `${state.research_topics.length} active topic${state.research_topics.length === 1 ? "" : "s"}`,
+                    note: `${state.research_topics.length} active studies`,
                     color: "blue",
                     targetNav: "My Research",
                   },
@@ -962,23 +1266,23 @@ export default function App() {
                     icon: "milestone" as IconName,
                     label: "Milestones",
                     value: `${completedMilestonesCount}/${state.milestones.length}`,
-                    note: `${activeMilestones.length} remaining`,
+                    note: `${activeMilestones.length} upcoming deadlines`,
                     color: "amber",
                     targetNav: "Milestones",
                   },
                   {
                     icon: "publication" as IconName,
-                    label: "Readiness score",
-                    value: `${state.readiness_score}`,
-                    note: `${state.publications.length} manuscript${state.publications.length === 1 ? "" : "s"}`,
+                    label: "Publication readiness",
+                    value: `${state.readiness_score}%`,
+                    note: leadPublication?.status ?? `${state.publications.length} manuscripts`,
                     color: "emerald",
                     targetNav: "Publications",
                   },
                   {
                     icon: "people" as IconName,
-                    label: "Pending feedback",
-                    value: `${pendingFeedbackCount}`,
-                    note: pendingFeedbackCount === 0 ? "All reviewed" : "Items for review",
+                    label: "Pending tasks & feedback",
+                    value: `${pendingTasks.length}`,
+                    note: `${pendingFeedbackCount} adviser review(s)`,
                     color: "violet",
                     targetNav: "Adviser Collaboration",
                   },
@@ -1022,7 +1326,7 @@ export default function App() {
                     <div className="mb-6 flex items-start justify-between">
                       <div>
                         <div className="font-display text-lg font-extrabold text-slate-950">
-                          Research progress
+                          Research progress tracker
                         </div>
                         <div className="mt-1 text-xs text-slate-400">{state.user.program}</div>
                       </div>
@@ -1030,35 +1334,13 @@ export default function App() {
                         onClick={() => setActiveNav("My Research")}
                         className="flex items-center gap-1 text-xs font-bold text-blue-700"
                       >
-                        Manage research <Icon name="arrow" className="size-3.5" />
+                        Full tracker <Icon name="arrow" className="size-3.5" />
                       </Action>
                     </div>
-                    <div className="mb-7 rounded-xl bg-slate-50 p-4">
-                      <div className="mb-3 flex items-end justify-between">
-                        <div>
-                          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                            Lead study
-                          </div>
-                          <div className="mt-1 line-clamp-1 text-sm font-bold text-slate-800">
-                            {state.research_topics[0]?.title ??
-                              "Data collection & preliminary analysis"}
-                          </div>
-                        </div>
-                        <div className="font-display text-2xl font-extrabold text-blue-950">
-                          {state.research_progress}%
-                        </div>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                        <div
-                          className="h-full rounded-full bg-blue-700 transition-all"
-                          style={{ width: `${state.research_progress}%` }}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-5">
+                    <div className="space-y-4">
                       {state.progress_items.map((item) => (
                         <div key={item.id}>
-                          <div className="mb-2 flex items-center gap-3">
+                          <div className="mb-1.5 flex items-center gap-3">
                             <div
                               className={`flex size-6 shrink-0 items-center justify-center rounded-full ${
                                 item.value === 100
@@ -1088,87 +1370,71 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Recent Adviser Feedback Card */}
+                  {/* Pending Tasks & Reminders */}
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-                    <div className="mb-5 flex items-center justify-between">
+                    <div className="mb-4 flex items-center justify-between">
                       <div>
                         <div className="font-display text-lg font-extrabold text-slate-950">
-                          Recent adviser feedback
+                          Pending tasks & notifications
                         </div>
                         <div className="mt-1 text-xs text-slate-400">
-                          Comments and recommendations from the advisory panel
+                          Immediate action items across deadlines, feedback, and follow-ups
                         </div>
                       </div>
                       <Action
-                        onClick={() => setActiveNav("Adviser Collaboration")}
-                        className="flex items-center gap-1 text-xs font-bold text-blue-700"
+                        onClick={() => setActivePanel("notifications")}
+                        className="text-xs font-bold text-blue-700"
                       >
-                        Open thread <Icon name="arrow" className="size-3.5" />
+                        All reminders ({categorizedReminders.length})
                       </Action>
                     </div>
-                    <div className="space-y-3">
-                      {state.feedback.slice(0, 2).map((fb) => (
-                        <Action
-                          key={fb.id}
-                          onClick={() => setActiveNav("Adviser Collaboration")}
-                          className="group flex items-start gap-4 rounded-xl border border-slate-100 p-4 hover:border-blue-200 hover:bg-blue-50/40"
-                        >
-                          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-extrabold text-blue-800">
-                            {fb.adviser_initials}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-bold text-slate-800">
-                                {fb.adviser_name}
-                              </span>
-                              <span className="text-[10px] text-slate-400">{fb.time_label}</span>
-                              {fb.acknowledged && (
-                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                  Reviewed
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-1.5 line-clamp-2 text-sm leading-6 text-slate-500">
-                              {fb.comment}
-                            </div>
-                            <div className="mt-3 inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">
-                              <Icon name="document" className="size-3" /> {fb.section}
-                            </div>
-                          </div>
-                          <Icon
-                            name="arrow"
-                            className="mt-1 size-4 text-slate-300 group-hover:text-blue-700"
-                          />
-                        </Action>
-                      ))}
+                    <div className="space-y-2.5">
+                      {pendingTasks.length === 0 ? (
+                        <div className="rounded-xl bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">
+                          All pending tasks are complete!
+                        </div>
+                      ) : (
+                        pendingTasks.map((task) => (
+                          <Action
+                            key={task.id}
+                            onClick={() => setActiveNav(task.nav)}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 hover:border-blue-200 hover:bg-blue-50/40"
+                          >
+                            <span className="truncate text-xs font-bold text-slate-800">
+                              {task.label}
+                            </span>
+                            <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              {task.tag}
+                            </span>
+                          </Action>
+                        ))
+                      )}
                     </div>
                   </div>
                 </div>
 
                 {/* Right Column */}
                 <div className="space-y-6">
-                  {/* Publication Readiness Card */}
+                  {/* Publication Status Card */}
                   <div className="publication-card relative overflow-hidden rounded-2xl bg-blue-950 p-6 text-white shadow-xl shadow-blue-950/15">
-                    <div className="absolute -right-10 -top-12 size-40 rounded-full border border-white/10" />
-                    <div className="absolute -right-3 -top-3 size-20 rounded-full border border-white/10" />
                     <div className="relative">
-                      <div className="mb-5 flex items-center justify-between">
+                      <div className="mb-4 flex items-center justify-between">
                         <div className="flex size-10 items-center justify-center rounded-xl bg-white/10 text-amber-300">
                           <Icon name="publication" className="size-5" />
                         </div>
                         <div className="rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                          {state.readiness_score >= 70 ? "Good standing" : "In preparation"}
+                          {leadPublication?.status ?? "Good standing"}
                         </div>
                       </div>
                       <div className="font-display text-lg font-extrabold">
-                        Publication readiness
+                        Publication status & readiness
                       </div>
-                      <div className="mt-1 text-xs leading-5 text-blue-200">
-                        {state.publications[0]
-                          ? `Lead manuscript: ${state.publications[0].title}`
+                      <div className="mt-1 line-clamp-2 text-xs leading-5 text-blue-200">
+                        {leadPublication
+                          ? `${leadPublication.title} · ${leadPublication.journal}`
                           : "Your manuscript is progressing toward journal submission."}
                       </div>
-                      <div className="mt-6 flex items-center gap-5">
+                      <div className="mt-5 flex items-center gap-5">
                         <div
                           className="flex size-24 shrink-0 items-center justify-center rounded-full"
                           style={{
@@ -1185,39 +1451,35 @@ export default function App() {
                           </div>
                         </div>
                         <div className="space-y-2 text-xs">
-                          <div className="flex items-center gap-2 text-blue-100">
-                            <span className="size-1.5 rounded-full bg-emerald-400" />
-                            {state.publications.length} active manuscript
-                            {state.publications.length === 1 ? "" : "s"}
+                          <div className="text-blue-100">
+                            Review: <strong>{leadPublication?.review_status || "Pending"}</strong>
                           </div>
-                          <div className="flex items-center gap-2 text-blue-100">
-                            <span className="size-1.5 rounded-full bg-emerald-400" />
-                            Ethics & scope tracked
+                          <div className="text-blue-100">
+                            Revision: <strong>{leadPublication?.revision_status || "None"}</strong>
                           </div>
-                          <div className="flex items-center gap-2 text-blue-100">
-                            <span className="size-1.5 rounded-full bg-amber-300" />
-                            Interactive checklist active
+                          <div className="text-blue-200">
+                            {state.publications.length} manuscripts tracked
                           </div>
                         </div>
                       </div>
                       <Action
                         onClick={() => setActiveNav("Publications")}
-                        className="mt-6 flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-950 hover:bg-blue-50"
+                        className="mt-5 flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-950 hover:bg-blue-50"
                       >
-                        Open publications workspace <Icon name="arrow" className="size-4" />
+                        Manage publications <Icon name="arrow" className="size-4" />
                       </Action>
                     </div>
                   </div>
 
-                  {/* Upcoming Milestones Card */}
+                  {/* Upcoming Deadlines & Milestones */}
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-                    <div className="mb-5 flex items-center justify-between">
+                    <div className="mb-4 flex items-center justify-between">
                       <div>
                         <div className="font-display text-lg font-extrabold text-slate-950">
-                          Upcoming milestones
+                          Upcoming deadlines & milestones
                         </div>
                         <div className="mt-1 text-xs text-slate-400">
-                          Scheduled requirements and institutional activities
+                          Click a milestone to toggle completion
                         </div>
                       </div>
                       <Action
@@ -1274,12 +1536,6 @@ export default function App() {
                         </Action>
                       ))}
                     </div>
-                    <Action
-                      onClick={() => setActiveNav("Milestones")}
-                      className="mt-3 border-t border-slate-100 pt-4 text-center text-xs font-bold text-blue-700"
-                    >
-                      Manage all milestones
-                    </Action>
                   </div>
                 </div>
               </section>
@@ -1323,10 +1579,25 @@ export default function App() {
           {activeNav === "Adviser Collaboration" && (
             <CollaborationView
               feedback={state.feedback}
+              consultations={state.consultations}
+              assignedAdviser={leadTopic?.adviser ?? "Dr. Roberto Reyes"}
+              onAssignAdviser={handleAssignAdviser}
               onCreateFeedback={handleCreateFeedback}
               onAcknowledgeFeedback={handleAcknowledgeFeedback}
               onReplyFeedback={handleReplyFeedback}
               onDeleteFeedback={handleDeleteFeedback}
+              onCreateConsultation={handleCreateConsultation}
+              onToggleConsultation={handleToggleConsultation}
+              onDeleteConsultation={handleDeleteConsultation}
+            />
+          )}
+
+          {activeNav === "Resource Repository" && (
+            <ResourcesView
+              resources={state.resources}
+              canManage={canManageUsers(state.user.role) || state.user.role === "Faculty Adviser"}
+              onCreateResource={handleCreateResource}
+              onDeleteResource={handleDeleteResource}
             />
           )}
 
@@ -1335,6 +1606,26 @@ export default function App() {
               state={state}
               onGenerateReport={handleGenerateReport}
               onDeleteReport={handleDeleteReport}
+            />
+          )}
+
+          {activeNav === "Admin Dashboard" && hasAdminAccess && (
+            <AdminDashboardView
+              state={state}
+              onUpdateStudent={handleUpdateManagedUser}
+              onGenerateAdminReport={handleGenerateReport}
+              onSubmitEvaluation={handleCreateEvaluation}
+            />
+          )}
+
+          {activeNav === "Access Management" && (
+            <AccessManagementView
+              currentRole={state.user.role}
+              users={state.managed_users}
+              onSwitchActiveRole={handleSwitchActiveRole}
+              onCreateUser={handleCreateManagedUser}
+              onUpdateUser={handleUpdateManagedUser}
+              onDeleteUser={handleDeleteManagedUser}
             />
           )}
 
@@ -1359,7 +1650,7 @@ export default function App() {
 
           <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-slate-200 py-5 text-[10px] text-slate-400 sm:flex-row">
             <span>GRPMIS · Carlos Hilado Memorial State University</span>
-            <span>Supporting research progress and publication readiness.</span>
+            <span>Supporting research progress, mentorship, resource access, and publication readiness.</span>
           </footer>
         </div>
       </main>
@@ -1368,7 +1659,7 @@ export default function App() {
       {activePanel === "search" && (
         <Modal
           title="Search GRPMIS"
-          description="Search across your research topics, publications, milestones, feedback, and reports."
+          description="Search across research topics, publications, resources, milestones, feedback, and reports."
           onClose={() => {
             setActivePanel(null);
             setSearchQuery("");
@@ -1378,7 +1669,7 @@ export default function App() {
             autoFocus
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Type a title, journal, adviser, or milestone..."
+            placeholder="Type a title, journal, resource, adviser, or milestone..."
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100"
           />
           <div className="mt-5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
@@ -1414,55 +1705,64 @@ export default function App() {
         </Modal>
       )}
 
-      {/* Notifications Modal */}
+      {/* F. Notification and Reminder System Modal */}
       {activePanel === "notifications" && (
         <Modal
-          title="Notifications"
-          description="Live reminders based on your active milestones and pending adviser feedback."
+          wide
+          title="Notification & Reminder System"
+          description="Reminders across research deadlines, adviser consultations, ethics, manuscript submissions, and revisions."
           onClose={() => setActivePanel(null)}
         >
-          <div className="space-y-3">
-            {activeMilestones.slice(0, 3).map((m) => (
-              <Action
-                key={m.id}
-                onClick={() => {
-                  setActiveNav("Milestones");
-                  setActivePanel(null);
-                }}
-                className="rounded-xl border border-amber-200 bg-amber-50 p-4 hover:bg-amber-100/70"
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {reminderCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setReminderFilter(cat)}
+                className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                  reminderFilter === cat
+                    ? "bg-blue-950 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
               >
-                <div className="text-sm font-bold text-slate-800">{m.title}</div>
-                <div className="mt-1 text-xs leading-5 text-slate-500">
-                  {m.month} {m.date} · {m.meta}
-                </div>
-              </Action>
+                {cat}
+              </button>
             ))}
-            {pendingFeedbackCount > 0 && (
-              <Action
-                onClick={() => {
-                  setActiveNav("Adviser Collaboration");
-                  setActivePanel(null);
-                }}
-                className="rounded-xl border border-blue-100 bg-blue-50 p-4 hover:bg-blue-100/70"
-              >
-                <div className="text-sm font-bold text-slate-800">
-                  {pendingFeedbackCount} pending adviser recommendation
-                  {pendingFeedbackCount === 1 ? "" : "s"}
-                </div>
-                <div className="mt-1 text-xs leading-5 text-slate-500">
-                  Open Adviser Collaboration to review and submit your revision response.
-                </div>
-              </Action>
-            )}
-            {activeMilestones.length === 0 && pendingFeedbackCount === 0 && (
+          </div>
+          <div className="max-h-80 space-y-2.5 overflow-y-auto">
+            {filteredReminders.length === 0 ? (
               <div className="rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
-                You are all caught up! No pending notifications.
+                No active reminders in this category.
               </div>
+            ) : (
+              filteredReminders.map((rem) => (
+                <Action
+                  key={rem.id}
+                  onClick={() => {
+                    setActiveNav(rem.nav);
+                    setActivePanel(null);
+                  }}
+                  className={`rounded-xl border p-3.5 transition ${
+                    rem.tone === "amber"
+                      ? "border-amber-200 bg-amber-50 hover:bg-amber-100/70"
+                      : "border-blue-100 bg-blue-50 hover:bg-blue-100/70"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-800">
+                      {rem.category}
+                    </span>
+                    <Icon name="arrow" className="size-3.5 text-slate-400" />
+                  </div>
+                  <div className="mt-1 text-sm font-bold text-slate-900">{rem.title}</div>
+                  <div className="mt-0.5 text-xs text-slate-600">{rem.detail}</div>
+                </Action>
+              ))
             )}
           </div>
           <Action
             onClick={() =>
-              handleSavePreferences({ notifications_read: true }, "Notifications marked as read")
+              handleSavePreferences({ notifications_read: true }, "All reminders marked as read")
             }
             className="mt-5 rounded-xl bg-blue-950 px-4 py-3 text-center text-sm font-bold text-white hover:bg-blue-900"
           >
@@ -1525,7 +1825,7 @@ export default function App() {
       {activePanel === "settings" && (
         <Modal
           title="Profile & Account Settings"
-          description="Update your graduate researcher profile, notification preferences, or workspace data."
+          description="Update your graduate researcher profile, role, notification preferences, or workspace data."
           onClose={() => setActivePanel(null)}
         >
           <form
@@ -1549,13 +1849,18 @@ export default function App() {
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Role</span>
-              <input
-                required
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">System role</span>
+              <select
                 value={draftRole}
                 onChange={(e) => setDraftRole(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
-              />
+              >
+                {SYSTEM_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-bold text-slate-700">Academic program</span>
@@ -1631,8 +1936,8 @@ export default function App() {
           <div className="space-y-2">
             {[
               ["Data collection activity completed", 5],
-              ["Statistical analysis milestone completed", 8],
-              ["Chapter revision approved by adviser", 10],
+              ["Data analysis milestone completed", 8],
+              ["Manuscript revision approved by adviser", 10],
             ].map(([label, increase]) => (
               <Action
                 key={String(label)}

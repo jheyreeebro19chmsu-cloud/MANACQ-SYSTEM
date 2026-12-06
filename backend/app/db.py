@@ -53,13 +53,14 @@ def init_db() -> None:
                 email TEXT UNIQUE NOT NULL,
                 full_name TEXT NOT NULL,
                 initials TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'Graduate Researcher',
+                role TEXT NOT NULL DEFAULT 'Graduate Student',
                 program TEXT NOT NULL DEFAULT 'Master of Science in Education · Thesis Track',
                 research_progress INTEGER NOT NULL DEFAULT 83,
-                readiness_score INTEGER NOT NULL DEFAULT 80,
+                readiness_score INTEGER NOT NULL DEFAULT 75,
                 strict_privacy INTEGER NOT NULL DEFAULT 1,
                 email_updates INTEGER NOT NULL DEFAULT 1,
-                notifications_read INTEGER NOT NULL DEFAULT 0
+                notifications_read INTEGER NOT NULL DEFAULT 0,
+                password_hash TEXT NOT NULL DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS progress_items (
@@ -95,6 +96,10 @@ def init_db() -> None:
                 manuscript_type TEXT NOT NULL DEFAULT 'Journal Article',
                 status TEXT NOT NULL DEFAULT 'Drafting',
                 target_date TEXT NOT NULL DEFAULT '2026-12-15',
+                submission_date TEXT NOT NULL DEFAULT '',
+                review_status TEXT NOT NULL DEFAULT 'Not yet submitted',
+                revision_status TEXT NOT NULL DEFAULT 'None',
+                publication_date TEXT NOT NULL DEFAULT '',
                 doi TEXT NOT NULL DEFAULT '',
                 checks_json TEXT NOT NULL DEFAULT '[true, true, true, false, false]',
                 FOREIGN KEY (user_id) REFERENCES users (id)
@@ -125,6 +130,63 @@ def init_db() -> None:
                 FOREIGN KEY (user_id) REFERENCES users (id)
             );
 
+            CREATE TABLE IF NOT EXISTS consultations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                adviser_name TEXT NOT NULL,
+                date_label TEXT NOT NULL,
+                modality TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                follow_up TEXT NOT NULL DEFAULT '',
+                completed INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (user_id) REFERENCES users (id)
+            );
+
+            CREATE TABLE IF NOT EXISTS resources (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                description TEXT NOT NULL,
+                version TEXT NOT NULL DEFAULT 'v2026.1',
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                content_preview TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY (user_id) REFERENCES users (id)
+            );
+
+            CREATE TABLE IF NOT EXISTS managed_users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                full_name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                role TEXT NOT NULL,
+                program TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1,
+                research_progress INTEGER NOT NULL DEFAULT 50,
+                research_stage TEXT NOT NULL DEFAULT 'Proposal',
+                publication_status TEXT NOT NULL DEFAULT 'Drafting',
+                FOREIGN KEY (user_id) REFERENCES users (id)
+            );
+
+            CREATE TABLE IF NOT EXISTS evaluations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                respondent_role TEXT NOT NULL,
+                program TEXT NOT NULL,
+                functionality INTEGER NOT NULL,
+                usability INTEGER NOT NULL,
+                accessibility INTEGER NOT NULL,
+                performance INTEGER NOT NULL,
+                security INTEGER NOT NULL,
+                usefulness INTEGER NOT NULL,
+                acceptance INTEGER NOT NULL,
+                comments TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                FOREIGN KEY (user_id) REFERENCES users (id)
+            );
+
             CREATE TABLE IF NOT EXISTS reports (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL,
@@ -152,14 +214,17 @@ def init_db() -> None:
         _ensure_column(conn, "adviser_feedback", "reply", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "reports", "report_type", "TEXT NOT NULL DEFAULT 'Semester Progress Summary'")
         _ensure_column(conn, "reports", "notes", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "publications", "submission_date", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "publications", "review_status", "TEXT NOT NULL DEFAULT 'Not yet submitted'")
+        _ensure_column(conn, "publications", "revision_status", "TEXT NOT NULL DEFAULT 'None'")
+        _ensure_column(conn, "publications", "publication_date", "TEXT NOT NULL DEFAULT ''")
         conn.commit()
         user_id = seed_default_user(conn, "jhey.ebro@chmsu.edu.ph", "Jhey Ree Ebro", "JE")
         ensure_user_seed_records(conn, user_id, "Jhey Ree Ebro")
 
 
 def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: str) -> None:
-    topic_count = conn.execute("SELECT COUNT(*) AS cnt FROM research_topics WHERE user_id = ?", (user_id,)).fetchone()["cnt"]
-    if topic_count == 0:
+    if conn.execute("SELECT COUNT(*) AS cnt FROM research_topics WHERE user_id = ?", (user_id,)).fetchone()["cnt"] == 0:
         conn.executemany(
             """
             INSERT INTO research_topics (user_id, title, category, adviser, ethics_code, abstract, phase, progress)
@@ -183,7 +248,7 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
                     "Dr. Andrea Lim",
                     "CHMSU-REC-2026-089",
                     "Evaluates Dublin Core metadata compliance, faculty archiving practices, and long-term digital preservation workflows across regional higher education libraries.",
-                    "Analysis",
+                    "Data Analysis",
                     64,
                 ),
                 (
@@ -203,18 +268,17 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
                     "Dr. Roberto Reyes",
                     "CHMSU-REC-2025-214",
                     "Completed descriptive-correlational study identifying key adviser communication practices that significantly predict on-time thesis completion rates.",
-                    "Completed",
+                    "Research Completion",
                     100,
                 ),
             ],
         )
 
-    pub_count = conn.execute("SELECT COUNT(*) AS cnt FROM publications WHERE user_id = ?", (user_id,)).fetchone()["cnt"]
-    if pub_count == 0:
+    if conn.execute("SELECT COUNT(*) AS cnt FROM publications WHERE user_id = ?", (user_id,)).fetchone()["cnt"] == 0:
         conn.executemany(
             """
-            INSERT INTO publications (user_id, title, journal, authors, manuscript_type, status, target_date, doi, checks_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO publications (user_id, title, journal, authors, manuscript_type, status, target_date, submission_date, review_status, revision_status, publication_date, doi, checks_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -225,6 +289,10 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
                     "Journal Article",
                     "Under Peer Review",
                     "2026-12-18",
+                    "2026-11-12",
+                    "External Peer Review (2 Reviewers)",
+                    "Minor Revision Pending",
+                    "",
                     "10.5281/pjemr.2026.0142",
                     json.dumps([True, True, True, True, True]),
                 ),
@@ -237,6 +305,10 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
                     "Internal Review",
                     "2027-01-25",
                     "",
+                    "Adviser Pre-Submission Screening",
+                    "Formatting Check",
+                    "",
+                    "",
                     json.dumps([True, True, True, True, False]),
                 ),
                 (
@@ -248,6 +320,10 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
                     "Drafting",
                     "2027-03-10",
                     "",
+                    "Not yet submitted",
+                    "None",
+                    "",
+                    "",
                     json.dumps([True, True, False, False, False]),
                 ),
                 (
@@ -258,14 +334,142 @@ def ensure_user_seed_records(conn: sqlite3.Connection, user_id: int, full_name: 
                     "Journal Article",
                     "Published",
                     "2026-08-30",
+                    "2026-05-14",
+                    "Accepted & Proofed",
+                    "Completed",
+                    "2026-08-30",
                     "10.5281/chmsu.grj.2026.1402",
                     json.dumps([True, True, True, True, True]),
                 ),
             ],
         )
 
-    report_count = conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE user_id = ?", (user_id,)).fetchone()["cnt"]
-    if report_count == 0:
+    if conn.execute("SELECT COUNT(*) AS cnt FROM consultations WHERE user_id = ?", (user_id,)).fetchone()["cnt"] == 0:
+        conn.executemany(
+            """
+            INSERT INTO consultations (user_id, adviser_name, date_label, modality, topic, notes, follow_up, completed)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    user_id,
+                    "Dr. Roberto Reyes",
+                    "Nov 24, 2026 · 10:00 AM",
+                    "In-Person · Graduate Research Hub",
+                    "Chapter 3 Sampling & Conceptual Framework Alignment",
+                    "Reviewed quasi-experimental group matching and verified instrument administration schedule.",
+                    "Revise Table 4 moderator variables and re-upload Chapter 3 PDF.",
+                    0,
+                ),
+                (
+                    user_id,
+                    "Prof. Miguel Santos",
+                    "Nov 10, 2026 · 2:00 PM",
+                    "Online · Google Meet",
+                    "ANCOVA Normality & Effect Size Diagnostics",
+                    "Walked through SPSS/R scripts for Shapiro-Wilk and Levene's homogeneity checks.",
+                    "Attach diagnostic appendix tables to Chapter 4 draft.",
+                    1,
+                ),
+            ],
+        )
+
+    if conn.execute("SELECT COUNT(*) AS cnt FROM resources WHERE user_id = ?", (user_id,)).fetchone()["cnt"] == 0:
+        conn.executemany(
+            """
+            INSERT INTO resources (user_id, title, category, file_type, description, version, content_preview)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    user_id,
+                    "CHMSU Graduate Thesis & Dissertation Formatting Manual",
+                    "Research Guidelines",
+                    "PDF Guide",
+                    "Official institutional style guide covering margins, pagination, preliminary pages, and APA 7th edition citations.",
+                    "v2026.2",
+                    "# CHMSU Graduate Thesis Formatting Standard\n- Margins: 1.5 in left, 1.0 in top/right/bottom\n- Font: Times New Roman 12pt or Public Sans 11pt\n- Citation Style: APA 7th Edition\n- Required Sections: Title Page, Approval Sheet, Abstract, Chapters 1-5, References, Appendices.",
+                ),
+                (
+                    user_id,
+                    "IMRaD & Thesis Proposal Manuscript Template",
+                    "Research Templates",
+                    "DOCX / MD",
+                    "Structured graduate proposal and IMRaD manuscript template with pre-formatted headings, abstract limits, and tables.",
+                    "v2026.1",
+                    "# Graduate Research Proposal Template\n## Chapter 1: Introduction\n- Background of the Study\n- Statement of the Problem\n- Conceptual Framework\n## Chapter 2: Review of Related Literature\n## Chapter 3: Methodology\n- Research Design, Respondents, Instrument Validity & Reliability, Ethical Considerations.",
+                ),
+                (
+                    user_id,
+                    "CHMSU Journal Submission & Peer-Review Guidelines",
+                    "Publication Guidelines",
+                    "PDF Guide",
+                    "Checklist for Scopus/CHED-recognized journal targeting, similarity thresholds (<15%), and peer-review response letters.",
+                    "v2026.1",
+                    "# Publication & Peer-Review Guidelines\n1. Verify target journal indexing (CHED / ASEAN Citation Index / Scopus).\n2. Ensure plagiarism similarity index is below 15%.\n3. Prepare itemized Response to Reviewers matrix for revisions.",
+                ),
+                (
+                    user_id,
+                    "Research Ethics Committee (REC) Protocol & Data Privacy Policy",
+                    "Institutional Research Policies",
+                    "Policy Doc",
+                    "University policy on human participant consent, anonymization, data retention, and Data Privacy Act (RA 10173) compliance.",
+                    "v2025.4",
+                    "# Institutional Research Ethics & Privacy Policy\n- All studies involving human participants require REC clearance prior to fieldwork.\n- Store informed consent forms securely and strip direct identifiers from analytic datasets.",
+                ),
+                (
+                    user_id,
+                    "REC Form 2A · Ethics Clearance & Adviser Endorsement Form",
+                    "Research Forms",
+                    "Fillable Form",
+                    "Official routing form required before proposal defense and ethics board evaluation.",
+                    "v2026.1",
+                    "# REC Form 2A — Ethics Clearance Application\n- Researcher Name:\n- Graduate Program:\n- Research Title:\n- Assigned Adviser Signature:\n- Attached Instruments & Consent Form Checklist.",
+                ),
+                (
+                    user_id,
+                    "Quantitative & Qualitative Data Analysis Workshop Pack",
+                    "Relevant Learning Materials",
+                    "Workshop Deck",
+                    "Applied reference covering Cronbach's alpha, Shapiro-Wilk tests, ANCOVA, and Braun & Clarke thematic coding.",
+                    "v2026.1",
+                    "# Graduate Data Analysis Reference\n- Reliability: Cronbach's alpha >= 0.70\n- Parametric tests: Verify normality (Shapiro-Wilk) and homogeneity (Levene).\n- Qualitative rigor: Member checking and inter-coder agreement.",
+                ),
+            ],
+        )
+
+    if conn.execute("SELECT COUNT(*) AS cnt FROM managed_users WHERE user_id = ?", (user_id,)).fetchone()["cnt"] == 0:
+        conn.executemany(
+            """
+            INSERT INTO managed_users (user_id, full_name, email, role, program, active, research_progress, research_stage, publication_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (user_id, full_name, "jhey.ebro@chmsu.edu.ph", "Graduate Student", "Master of Science in Education", 1, 83, "Data Collection", "Under Peer Review"),
+                (user_id, "Maria Clarisse Villanueva", "mc.villanueva@chmsu.edu.ph", "Graduate Student", "Master of Science in Information Technology", 1, 91, "Manuscript Preparation", "Accepted"),
+                (user_id, "Paolo Lorenzo Navarro", "pl.navarro@chmsu.edu.ph", "Graduate Student", "Master of Public Administration", 1, 58, "Ethics Review", "Drafting"),
+                (user_id, "Angela Mae Bautista", "am.bautista@chmsu.edu.ph", "Graduate Student", "Doctor of Philosophy in Education", 1, 100, "Research Completion", "Published"),
+                (user_id, "Dr. Roberto Reyes", "roberto.reyes@chmsu.edu.ph", "Faculty Adviser", "College of Education", 1, 100, "Adviser Review", "Published"),
+                (user_id, "Dr. Andrea Lim", "andrea.lim@chmsu.edu.ph", "Graduate Program Coordinator", "Graduate School Office", 1, 100, "Research Completion", "Published"),
+                (user_id, "Dr. Elena Soriano", "elena.soriano@chmsu.edu.ph", "Research Administrator", "Research & Development Office", 1, 100, "Research Completion", "Published"),
+                (user_id, "Engr. Marco Tolentino", "sysadmin@chmsu.edu.ph", "System Administrator", "MIS & ICT Services", 1, 100, "Research Completion", "Published"),
+            ],
+        )
+
+    if conn.execute("SELECT COUNT(*) AS cnt FROM evaluations WHERE user_id = ?", (user_id,)).fetchone()["cnt"] == 0:
+        conn.executemany(
+            """
+            INSERT INTO evaluations (user_id, respondent_role, program, functionality, usability, accessibility, performance, security, usefulness, acceptance, comments)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (user_id, "Graduate Student", "Master of Science in Education", 5, 5, 4, 5, 5, 5, 5, "Centralizes chapter tracking and adviser feedback in one dashboard."),
+                (user_id, "Faculty Adviser", "College of Education", 5, 4, 5, 5, 5, 5, 5, "Consultation records and revision logs reduce email back-and-forth."),
+                (user_id, "Graduate Program Coordinator", "Graduate School Office", 5, 5, 4, 4, 5, 5, 5, "Program-level completion charts are helpful for accreditation reviews."),
+            ],
+        )
+
+    if conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE user_id = ?", (user_id,)).fetchone()["cnt"] == 0:
         conn.executemany(
             """
             INSERT INTO reports (user_id, title, report_type, research_progress, readiness_score, completed_milestones, notes)
@@ -314,8 +518,8 @@ def seed_default_user(conn: sqlite3.Connection, email: str, full_name: str, init
 
     cur = conn.execute(
         """
-        INSERT INTO users (email, full_name, initials)
-        VALUES (?, ?, ?)
+        INSERT INTO users (email, full_name, initials, role)
+        VALUES (?, ?, ?, 'Graduate Student')
         """,
         (email, full_name, initials),
     )
@@ -327,12 +531,13 @@ def seed_default_user(conn: sqlite3.Connection, email: str, full_name: str, init
         VALUES (?, ?, ?, ?, ?)
         """,
         [
-            (user_id, "Chapter 1 · Introduction & Research Problem", 100, "Complete", "emerald"),
-            (user_id, "Chapter 2 · Review of Related Literature", 100, "Complete", "emerald"),
-            (user_id, "REC Ethics Clearance & Instrument Validation", 100, "Complete", "emerald"),
-            (user_id, "Chapter 3 · Research Methodology & Design", 88, "In progress", "blue"),
-            (user_id, "Data Collection & Fieldwork Execution", 72, "In progress", "blue"),
-            (user_id, "Chapter 4–5 · Statistical Analysis & Discussion", 38, "In progress", "amber"),
+            (user_id, "Research Proposal Status", 100, "Complete", "emerald"),
+            (user_id, "Adviser Review & Endorsement", 100, "Complete", "emerald"),
+            (user_id, "Ethics Review Status (REC)", 100, "Complete", "emerald"),
+            (user_id, "Data Collection Status", 76, "In progress", "blue"),
+            (user_id, "Data Analysis Status", 58, "In progress", "blue"),
+            (user_id, "Manuscript Preparation", 45, "In progress", "amber"),
+            (user_id, "Research Completion & Defense", 20, "In progress", "amber"),
         ],
     )
 

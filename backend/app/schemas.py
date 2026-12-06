@@ -5,6 +5,15 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 
+VALID_ROLES = (
+    "Graduate Student",
+    "Faculty Adviser",
+    "Graduate Program Coordinator",
+    "Research Administrator",
+    "System Administrator",
+)
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3)
     password: str = Field(min_length=1)
@@ -52,6 +61,10 @@ class PublicationOut(BaseModel):
     manuscript_type: str
     status: str
     target_date: str
+    submission_date: str = ""
+    review_status: str = "Not yet submitted"
+    revision_status: str = "None"
+    publication_date: str = ""
     doi: str
     checks: list[bool]
 
@@ -75,6 +88,55 @@ class FeedbackOut(BaseModel):
     section: str
     acknowledged: bool
     reply: str = ""
+
+
+class ConsultationOut(BaseModel):
+    id: int
+    adviser_name: str
+    date_label: str
+    modality: str
+    topic: str
+    notes: str
+    follow_up: str
+    completed: bool
+
+
+class ResourceOut(BaseModel):
+    id: int
+    title: str
+    category: str
+    file_type: str
+    description: str
+    version: str
+    updated_at: str
+    content_preview: str
+
+
+class ManagedUserOut(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    role: str
+    program: str
+    active: bool
+    research_progress: int
+    research_stage: str
+    publication_status: str
+
+
+class EvaluationOut(BaseModel):
+    id: int
+    respondent_role: str
+    program: str
+    functionality: int
+    usability: int
+    accessibility: int
+    performance: int
+    security: int
+    usefulness: int
+    acceptance: int
+    comments: str
+    created_at: str
 
 
 class ReportOut(BaseModel):
@@ -108,6 +170,10 @@ class DashboardState(BaseModel):
     publications: list[PublicationOut]
     milestones: list[MilestoneOut]
     feedback: list[FeedbackOut]
+    consultations: list[ConsultationOut]
+    resources: list[ResourceOut]
+    managed_users: list[ManagedUserOut]
+    evaluations: list[EvaluationOut]
     reports: list[ReportOut]
 
 
@@ -156,6 +222,10 @@ class CreatePublicationRequest(BaseModel):
     manuscript_type: str = Field(default="Journal Article")
     status: str = Field(default="Drafting")
     target_date: str = Field(default="2026-12-15")
+    submission_date: str = Field(default="")
+    review_status: str = Field(default="Not yet submitted")
+    revision_status: str = Field(default="None")
+    publication_date: str = Field(default="")
     doi: str = Field(default="")
     checks: list[bool] = Field(default_factory=lambda: [True, False, False, False, False])
 
@@ -167,6 +237,10 @@ class UpdatePublicationRequest(BaseModel):
     manuscript_type: str | None = None
     status: str | None = None
     target_date: str | None = None
+    submission_date: str | None = None
+    review_status: str | None = None
+    revision_status: str | None = None
+    publication_date: str | None = None
     doi: str | None = None
     checks: list[bool] | None = None
 
@@ -187,6 +261,56 @@ class CreateFeedbackRequest(BaseModel):
 
 class ReplyFeedbackRequest(BaseModel):
     reply: str = Field(min_length=1)
+
+
+class CreateConsultationRequest(BaseModel):
+    adviser_name: str = Field(default="Dr. Roberto Reyes")
+    date_label: str = Field(min_length=2)
+    modality: str = Field(default="In-Person · Research Hub")
+    topic: str = Field(min_length=2)
+    notes: str = Field(default="")
+    follow_up: str = Field(default="")
+
+
+class CreateResourceRequest(BaseModel):
+    title: str = Field(min_length=2)
+    category: str = Field(default="Research Guidelines")
+    file_type: str = Field(default="DOCX / PDF")
+    description: str = Field(default="")
+    version: str = Field(default="v2026.1")
+    content_preview: str = Field(default="")
+
+
+class CreateManagedUserRequest(BaseModel):
+    full_name: str = Field(min_length=2)
+    email: str = Field(min_length=3)
+    role: str = Field(default="Graduate Student")
+    program: str = Field(default="Master of Science in Education")
+    research_progress: int = Field(default=25, ge=0, le=100)
+    research_stage: str = Field(default="Proposal")
+    publication_status: str = Field(default="Drafting")
+
+
+class UpdateManagedUserRequest(BaseModel):
+    role: str | None = None
+    program: str | None = None
+    active: bool | None = None
+    research_progress: int | None = Field(default=None, ge=0, le=100)
+    research_stage: str | None = None
+    publication_status: str | None = None
+
+
+class CreateEvaluationRequest(BaseModel):
+    respondent_role: str = Field(default="Graduate Student")
+    program: str = Field(default="Master of Science in Education")
+    functionality: int = Field(ge=1, le=5)
+    usability: int = Field(ge=1, le=5)
+    accessibility: int = Field(ge=1, le=5)
+    performance: int = Field(ge=1, le=5)
+    security: int = Field(ge=1, le=5)
+    usefulness: int = Field(ge=1, le=5)
+    acceptance: int = Field(ge=1, le=5)
+    comments: str = Field(default="")
 
 
 class GenerateReportRequest(BaseModel):

@@ -5,16 +5,10 @@ import type {
   ResearchTopic,
   UpdateTopicPayload,
 } from "../api/grpmis";
+import { RESEARCH_LIFECYCLE_PHASES } from "../store/localStore";
 import { Icon } from "./Icons";
 
-const PHASES = [
-  "Proposal",
-  "Ethics Review",
-  "Data Collection",
-  "Analysis",
-  "Final Defense",
-  "Completed",
-];
+const PHASES = RESEARCH_LIFECYCLE_PHASES;
 
 const CATEGORIES = ["Thesis", "Dissertation", "Action Research", "Capstone", "Institutional Study"];
 
@@ -342,7 +336,7 @@ export default function ResearchView({
                   >
                     +10% progress
                   </button>
-                  {topic.phase !== "Completed" && (
+                  {topic.phase !== "Research Completion" && (
                     <button
                       type="button"
                       onClick={() => {
@@ -350,7 +344,7 @@ export default function ResearchView({
                         const nextPhase = PHASES[Math.min(PHASES.length - 1, idx + 1)];
                         onUpdateTopic(topic.id, {
                           phase: nextPhase,
-                          progress: nextPhase === "Completed" ? 100 : Math.min(100, topic.progress + 15),
+                          progress: nextPhase === "Research Completion" ? 100 : Math.min(100, topic.progress + 15),
                         });
                       }}
                       className="cursor-pointer rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
@@ -358,6 +352,24 @@ export default function ResearchView({
                       Advance phase
                     </button>
                   )}
+                </div>
+                <div className="mt-4 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
+                  {PHASES.map((step, sIdx) => {
+                    const currentIdx = PHASES.indexOf(topic.phase);
+                    const reached = currentIdx >= sIdx;
+                    return (
+                      <span
+                        key={step}
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                          reached
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-slate-100 text-slate-400"
+                        }`}
+                      >
+                        {step}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             ))

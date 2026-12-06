@@ -156,7 +156,74 @@ def run_tests() -> None:
         assert export_res.status_code == 200
         assert export_res.json()["user"]["email"] == email
 
-    print("ALL 13 BACKEND END-TO-END TESTS PASSED!")
+        # 14. Consultations, Resources, User Access & Pilot Evaluations
+        cons_res = client.post(
+            "/api/consultations",
+            headers=headers,
+            json={
+                "adviser_name": "Dr. Roberto Reyes",
+                "date_label": "Dec 12, 2026 · 10:00 AM",
+                "modality": "Online · Google Meet",
+                "topic": "Final Chapter 5 Review",
+                "notes": "Confirmed defense slides.",
+                "follow_up": "Send slide deck.",
+            },
+        )
+        assert cons_res.status_code == 200
+        cons_id = cons_res.json()["consultations"][0]["id"]
+        assert client.post(f"/api/consultations/{cons_id}/toggle", headers=headers).status_code == 200
+        assert client.delete(f"/api/consultations/{cons_id}", headers=headers).status_code == 200
+
+        res_add = client.post(
+            "/api/resources",
+            headers=headers,
+            json={
+                "title": "Defense Routing Form",
+                "category": "Research Forms",
+                "file_type": "PDF",
+                "description": "Routing form.",
+                "version": "v1",
+                "content_preview": "Form body",
+            },
+        )
+        assert res_add.status_code == 200
+        resource_id = res_add.json()["resources"][0]["id"]
+        assert client.delete(f"/api/resources/{resource_id}", headers=headers).status_code == 200
+
+        usr_add = client.post(
+            "/api/users",
+            headers=headers,
+            json={
+                "full_name": "Test Coordinator",
+                "email": "coord@chmsu.edu.ph",
+                "role": "Graduate Program Coordinator",
+                "program": "Graduate School",
+            },
+        )
+        assert usr_add.status_code == 200
+        managed_id = usr_add.json()["managed_users"][-1]["id"]
+        assert client.patch(f"/api/users/{managed_id}", headers=headers, json={"active": False}).status_code == 200
+        assert client.delete(f"/api/users/{managed_id}", headers=headers).status_code == 200
+
+        eval_add = client.post(
+            "/api/evaluations",
+            headers=headers,
+            json={
+                "respondent_role": "Graduate Student",
+                "program": "MS Education",
+                "functionality": 5,
+                "usability": 5,
+                "accessibility": 4,
+                "performance": 5,
+                "security": 5,
+                "usefulness": 5,
+                "acceptance": 5,
+                "comments": "Great platform.",
+            },
+        )
+        assert eval_add.status_code == 200
+
+    print("ALL 14 BACKEND END-TO-END TESTS PASSED!")
 
 
 if __name__ == "__main__":

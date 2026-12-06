@@ -25,7 +25,9 @@ export type IconName =
   | "download"
   | "send"
   | "close"
-  | "print";
+  | "print"
+  | "folder"
+  | "sliders";
 
 const iconPaths: Record<IconName, ReactNode> = {
   grid: (
@@ -165,6 +167,16 @@ const iconPaths: Record<IconName, ReactNode> = {
     <>
       <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
       <rect x="6" y="14" width="12" height="8" />
+    </>
+  ),
+  folder: (
+    <>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
     </>
   ),
 };

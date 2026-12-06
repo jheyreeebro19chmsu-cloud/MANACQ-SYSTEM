@@ -15,7 +15,26 @@ const PUB_STATUSES = [
   "Under Peer Review",
   "Revision Required",
   "Accepted",
+  "Rejected",
   "Published",
+];
+
+const REVIEW_STATUSES = [
+  "Not yet submitted",
+  "Adviser Pre-Submission Screening",
+  "Editorial Initial Screening",
+  "External Peer Review (2 Reviewers)",
+  "Accepted & Proofed",
+  "Declined / Re-target",
+];
+
+const REVISION_STATUSES = [
+  "None",
+  "Formatting Check",
+  "Minor Revision Pending",
+  "Major Revision Pending",
+  "Revision Submitted",
+  "Completed",
 ];
 
 interface PublicationsViewProps {
@@ -45,6 +64,10 @@ export default function PublicationsView({
   const [manuscriptType, setManuscriptType] = useState("Journal Article");
   const [status, setStatus] = useState("Drafting");
   const [targetDate, setTargetDate] = useState("2026-12-20");
+  const [submissionDate, setSubmissionDate] = useState("");
+  const [reviewStatus, setReviewStatus] = useState(REVIEW_STATUSES[0]);
+  const [revisionStatus, setRevisionStatus] = useState(REVISION_STATUSES[0]);
+  const [publicationDate, setPublicationDate] = useState("");
   const [doi, setDoi] = useState("");
 
   const filtered =
@@ -57,6 +80,10 @@ export default function PublicationsView({
     setManuscriptType("Journal Article");
     setStatus("Drafting");
     setTargetDate("2026-12-20");
+    setSubmissionDate("");
+    setReviewStatus(REVIEW_STATUSES[0]);
+    setRevisionStatus(REVISION_STATUSES[0]);
+    setPublicationDate("");
     setDoi("");
     setEditingId(null);
     setShowForm(false);
@@ -70,6 +97,10 @@ export default function PublicationsView({
     setManuscriptType(pub.manuscript_type);
     setStatus(pub.status);
     setTargetDate(pub.target_date);
+    setSubmissionDate(pub.submission_date || "");
+    setReviewStatus(pub.review_status || REVIEW_STATUSES[0]);
+    setRevisionStatus(pub.revision_status || REVISION_STATUSES[0]);
+    setPublicationDate(pub.publication_date || "");
     setDoi(pub.doi);
     setShowForm(true);
   };
@@ -85,6 +116,10 @@ export default function PublicationsView({
         manuscript_type: manuscriptType,
         status,
         target_date: targetDate,
+        submission_date: submissionDate,
+        review_status: reviewStatus,
+        revision_status: revisionStatus,
+        publication_date: publicationDate,
         doi: doi.trim(),
       });
     } else {
@@ -95,6 +130,10 @@ export default function PublicationsView({
         manuscript_type: manuscriptType,
         status,
         target_date: targetDate,
+        submission_date: submissionDate,
+        review_status: reviewStatus,
+        revision_status: revisionStatus,
+        publication_date: publicationDate,
         doi: doi.trim(),
         checks: [true, false, false, false, false],
       });
@@ -223,11 +262,57 @@ export default function PublicationsView({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Target submission date</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Target date</span>
               <input
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Submission date</span>
+              <input
+                type="date"
+                value={submissionDate}
+                onChange={(e) => setSubmissionDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Review status</span>
+              <select
+                value={reviewStatus}
+                onChange={(e) => setReviewStatus(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+              >
+                {REVIEW_STATUSES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Revision status</span>
+              <select
+                value={revisionStatus}
+                onChange={(e) => setRevisionStatus(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+              >
+                {REVISION_STATUSES.map((rev) => (
+                  <option key={rev} value={rev}>
+                    {rev}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Publication date</span>
+              <input
+                type="date"
+                value={publicationDate}
+                onChange={(e) => setPublicationDate(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
               />
             </label>
@@ -326,7 +411,17 @@ export default function PublicationsView({
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                   <span>Authors: {pub.authors}</span>
                   <span>Target: {pub.target_date || "TBD"}</span>
+                  {pub.submission_date && <span>Submitted: {pub.submission_date}</span>}
+                  {pub.publication_date && <span>Published: {pub.publication_date}</span>}
                   {pub.doi && <span>DOI: {pub.doi}</span>}
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-2 text-[11px]">
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                    Review: {pub.review_status || "Not yet submitted"}
+                  </span>
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">
+                    Revision: {pub.revision_status || "None"}
+                  </span>
                 </div>
 
                 {/* Readiness Checklist */}

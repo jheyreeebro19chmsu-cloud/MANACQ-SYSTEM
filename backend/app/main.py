@@ -20,16 +20,23 @@ from .auth import create_token, hash_password, verify_password, verify_token
 from .db import get_connection, init_db, log_audit_event, seed_default_user
 from .schemas import (
     AuditLogOut,
+    ConsultationOut,
+    CreateConsultationRequest,
+    CreateEvaluationRequest,
     CreateFeedbackRequest,
+    CreateManagedUserRequest,
     CreateMilestoneRequest,
     CreateProgressItemRequest,
     CreatePublicationRequest,
+    CreateResourceRequest,
     CreateTopicRequest,
     DashboardState,
+    EvaluationOut,
     FeedbackOut,
     GenerateReportRequest,
     LoginRequest,
     LoginResponse,
+    ManagedUserOut,
     MilestoneOut,
     PreferencesRequest,
     ProfileUpdateRequest,
@@ -39,6 +46,8 @@ from .schemas import (
     ReplyFeedbackRequest,
     ReportOut,
     ResearchTopicOut,
+    ResourceOut,
+    UpdateManagedUserRequest,
     UpdateProgressItemRequest,
     UpdatePublicationRequest,
     UpdateTopicRequest,
@@ -141,7 +150,8 @@ def build_dashboard_state(user_id: int) -> DashboardState:
         ).fetchall()
         pub_rows = conn.execute(
             """
-            SELECT id, title, journal, authors, manuscript_type, status, target_date, doi, checks_json
+            SELECT id, title, journal, authors, manuscript_type, status, target_date,
+                   submission_date, review_status, revision_status, publication_date, doi, checks_json
             FROM publications WHERE user_id = ? ORDER BY id DESC
             """,
             (user_id,),
@@ -154,6 +164,35 @@ def build_dashboard_state(user_id: int) -> DashboardState:
             """
             SELECT id, adviser_name, adviser_initials, time_label, comment, section, acknowledged, reply
             FROM adviser_feedback WHERE user_id = ? ORDER BY id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        consultation_rows = conn.execute(
+            """
+            SELECT id, adviser_name, date_label, modality, topic, notes, follow_up, completed
+            FROM consultations WHERE user_id = ? ORDER BY id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        resource_rows = conn.execute(
+            """
+            SELECT id, title, category, file_type, description, version, updated_at, content_preview
+            FROM resources WHERE user_id = ? ORDER BY id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        managed_user_rows = conn.execute(
+            """
+            SELECT id, full_name, email, role, program, active, research_progress, research_stage, publication_status
+            FROM managed_users WHERE user_id = ? ORDER BY id ASC
+            """,
+            (user_id,),
+        ).fetchall()
+        evaluation_rows = conn.execute(
+            """
+            SELECT id, respondent_role, program, functionality, usability, accessibility,
+                   performance, security, usefulness, acceptance, comments, created_at
+            FROM evaluations WHERE user_id = ? ORDER BY id DESC
             """,
             (user_id,),
         ).fetchall()
@@ -194,6 +233,10 @@ def build_dashboard_state(user_id: int) -> DashboardState:
                 manuscript_type=r["manuscript_type"],
                 status=r["status"],
                 target_date=r["target_date"],
+                submission_date=r["submission_date"] or "",
+                review_status=r["review_status"] or "Not yet submitted",
+                revision_status=r["revision_status"] or "None",
+                publication_date=r["publication_date"] or "",
                 doi=r["doi"],
                 checks=checks,
             )
@@ -230,6 +273,35 @@ def build_dashboard_state(user_id: int) -> DashboardState:
             for r in milestone_rows
         ],
         feedback=feedback_list,
+        consultations=[
+            ConsultationOut(
+                id=r["id"],
+                adviser_name=r["adviser_name"],
+                date_label=r["date_label"],
+                modality=r["modality"],
+                topic=r["topic"],
+                notes=r["notes"],
+                follow_up=r["follow_up"],
+                completed=bool(r["completed"]),
+            )
+            for r in consultation_rows
+        ],
+        resources=[ResourceOut(**dict(r)) for r in resource_rows],
+        managed_users=[
+            ManagedUserOut(
+                id=r["id"],
+                full_name=r["full_name"],
+                email=r["email"],
+                role=r["role"],
+                program=r["program"],
+                active=bool(r["active"]),
+                research_progress=r["research_progress"],
+                research_stage=r["research_stage"],
+                publication_status=r["publication_status"],
+            )
+            for r in managed_user_rows
+        ],
+        evaluations=[EvaluationOut(**dict(r)) for r in evaluation_rows],
         reports=[ReportOut(**dict(r)) for r in report_rows],
     )
 
@@ -461,8 +533,11 @@ def create_publication(body: CreatePublicationRequest, user_id: int = Depends(ge
     with get_connection() as conn:
         conn.execute(
             """
-            INSERT INTO publications (user_id, title, journal, authors, manuscript_type, status, target_date, doi, checks_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO publications (
+                user_id, title, journal, authors, manuscript_type, status, target_date,
+                submission_date, review_status, revision_status, publication_date, doi, checks_json
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user_id,
@@ -472,11 +547,16 @@ def create_publication(body: CreatePublicationRequest, user_id: int = Depends(ge
                 body.manuscript_type.strip(),
                 body.status.strip(),
                 body.target_date.strip(),
+                body.submission_date.strip(),
+                body.review_status.strip(),
+                body.revision_status.strip(),
+                body.publication_date.strip(),
                 body.doi.strip(),
                 json.dumps(body.checks),
             ),
         )
         _recalc_sqlite_readiness(conn, user_id)
+        log_audit_event(conn, user_id, "Publications", f"Added manuscript '{body.title.strip()}'")
         conn.commit()
     return build_dashboard_state(user_id)
 
@@ -491,7 +571,19 @@ def update_publication(
         return supabase_repo.update_publication(user_id, pub_id, body)
     updates: list[str] = []
     values: list[object] = []
-    for field in ("title", "journal", "authors", "manuscript_type", "status", "target_date", "doi"):
+    for field in (
+        "title",
+        "journal",
+        "authors",
+        "manuscript_type",
+        "status",
+        "target_date",
+        "submission_date",
+        "review_status",
+        "revision_status",
+        "publication_date",
+        "doi",
+    ):
         val = getattr(body, field)
         if val is not None:
             updates.append(f"{field} = ?")
@@ -781,5 +873,188 @@ def export_workspace(user_id: int = Depends(get_current_user_id)) -> DashboardSt
         return supabase_repo.build_dashboard_state(user_id)
     with get_connection() as conn:
         log_audit_event(conn, user_id, "System Functions", "Exported full workspace backup")
+        conn.commit()
+    return build_dashboard_state(user_id)
+
+
+# --- Consultations ---
+
+
+@app.post("/api/consultations", response_model=DashboardState)
+def create_consultation(body: CreateConsultationRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO consultations (user_id, adviser_name, date_label, modality, topic, notes, follow_up, completed)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+            """,
+            (
+                user_id,
+                body.adviser_name.strip(),
+                body.date_label.strip(),
+                body.modality.strip(),
+                body.topic.strip(),
+                body.notes.strip(),
+                body.follow_up.strip(),
+            ),
+        )
+        log_audit_event(conn, user_id, "Adviser Collaboration", f"Logged consultation '{body.topic.strip()}'")
+        conn.commit()
+    return build_dashboard_state(user_id)
+
+
+@app.post("/api/consultations/{consultation_id}/toggle", response_model=DashboardState)
+def toggle_consultation(consultation_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    with get_connection() as conn:
+        cur = conn.execute(
+            "UPDATE consultations SET completed = CASE WHEN completed = 1 THEN 0 ELSE 1 END WHERE id = ? AND user_id = ?",
+            (consultation_id, user_id),
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consultation record not found")
+        log_audit_event(conn, user_id, "Adviser Collaboration", f"Updated consultation follow-up #{consultation_id}")
+        conn.commit()
+    return build_dashboard_state(user_id)
+
+
+@app.delete("/api/consultations/{consultation_id}", response_model=DashboardState)
+def delete_consultation(consultation_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM consultations WHERE id = ? AND user_id = ?", (consultation_id, user_id))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consultation record not found")
+        conn.commit()
+    return build_dashboard_state(user_id)
+
+
+# --- Research Resource Repository ---
+
+
+@app.post("/api/resources", response_model=DashboardState)
+def create_resource(body: CreateResourceRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO resources (user_id, title, category, file_type, description, version, content_preview)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                body.title.strip(),
+                body.category.strip(),
+                body.file_type.strip(),
+                body.description.strip(),
+                body.version.strip(),
+                body.content_preview.strip(),
+            ),
+        )
+        log_audit_event(conn, user_id, "Resource Repository", f"Published resource '{body.title.strip()}'")
+        conn.commit()
+    return build_dashboard_state(user_id)
+
+
+@app.delete("/api/resources/{resource_id}", response_model=DashboardState)
+def delete_resource(resource_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM resources WHERE id = ? AND user_id = ?", (resource_id, user_id))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+        conn.commit()
+    return build_dashboard_state(user_id)
+
+
+# --- User & Access Management ---
+
+
+@app.post("/api/users", response_model=DashboardState)
+def create_managed_user(body: CreateManagedUserRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO managed_users (user_id, full_name, email, role, program, active, research_progress, research_stage, publication_status)
+            VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+            """,
+            (
+                user_id,
+                body.full_name.strip(),
+                body.email.strip().lower(),
+                body.role.strip(),
+                body.program.strip(),
+                body.research_progress,
+                body.research_stage.strip(),
+                body.publication_status.strip(),
+            ),
+        )
+        log_audit_event(conn, user_id, "Access Management", f"Added user '{body.full_name.strip()}' ({body.role.strip()})")
+        conn.commit()
+    return build_dashboard_state(user_id)
+
+
+@app.patch("/api/users/{managed_id}", response_model=DashboardState)
+def update_managed_user(
+    managed_id: int,
+    body: UpdateManagedUserRequest,
+    user_id: int = Depends(get_current_user_id),
+) -> DashboardState:
+    updates: list[str] = []
+    values: list[object] = []
+    for field in ("role", "program", "research_progress", "research_stage", "publication_status"):
+        val = getattr(body, field)
+        if val is not None:
+            updates.append(f"{field} = ?")
+            values.append(val.strip() if isinstance(val, str) else val)
+    if body.active is not None:
+        updates.append("active = ?")
+        values.append(int(body.active))
+    if updates:
+        values.extend([managed_id, user_id])
+        with get_connection() as conn:
+            cur = conn.execute(f"UPDATE managed_users SET {', '.join(updates)} WHERE id = ? AND user_id = ?", values)
+            if cur.rowcount == 0:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User record not found")
+            log_audit_event(conn, user_id, "Access Management", f"Updated user access #{managed_id}")
+            conn.commit()
+    return build_dashboard_state(user_id)
+
+
+@app.delete("/api/users/{managed_id}", response_model=DashboardState)
+def delete_managed_user(managed_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM managed_users WHERE id = ? AND user_id = ?", (managed_id, user_id))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User record not found")
+        conn.commit()
+    return build_dashboard_state(user_id)
+
+
+# --- Pilot Evaluation ---
+
+
+@app.post("/api/evaluations", response_model=DashboardState)
+def create_evaluation(body: CreateEvaluationRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO evaluations (
+                user_id, respondent_role, program, functionality, usability, accessibility,
+                performance, security, usefulness, acceptance, comments
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                body.respondent_role.strip(),
+                body.program.strip(),
+                body.functionality,
+                body.usability,
+                body.accessibility,
+                body.performance,
+                body.security,
+                body.usefulness,
+                body.acceptance,
+                body.comments.strip(),
+            ),
+        )
+        log_audit_event(conn, user_id, "Admin Dashboard", "Submitted platform pilot evaluation")
         conn.commit()
     return build_dashboard_state(user_id)

@@ -255,6 +255,10 @@ def build_dashboard_state(user_id: int) -> DashboardState:
         ],
         milestones=[MilestoneOut(**r) for r in milestone_rows],
         feedback=feedback_list,
+        consultations=[],
+        resources=[],
+        managed_users=[],
+        evaluations=[],
         reports=[
             ReportOut(
                 id=r["id"],
