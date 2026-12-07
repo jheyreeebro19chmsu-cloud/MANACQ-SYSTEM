@@ -151,3 +151,16 @@ create table if not exists public.grpmis_evaluations (
   comments text not null default '',
   created_at timestamptz not null default now()
 );
+
+-- Upgrade existing tables safely if they were created from an older schema
+alter table public.grpmis_users add column if not exists password_hash text not null default '';
+alter table public.grpmis_publications add column if not exists submission_date text not null default '';
+alter table public.grpmis_publications add column if not exists review_status text not null default 'Not yet submitted';
+alter table public.grpmis_publications add column if not exists revision_status text not null default 'None';
+alter table public.grpmis_publications add column if not exists publication_date text not null default '';
+alter table public.grpmis_adviser_feedback add column if not exists reply text not null default '';
+alter table public.grpmis_reports add column if not exists report_type text not null default 'Semester Progress Summary';
+alter table public.grpmis_reports add column if not exists notes text not null default '';
+
+-- Refresh PostgREST schema cache
+notify pgrst, 'reload schema';

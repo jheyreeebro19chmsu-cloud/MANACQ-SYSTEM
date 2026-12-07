@@ -119,6 +119,8 @@ def resolve_workspace_user_id(
     """Return (viewer_id, workspace_user_id). Faculty Advisers can target any Graduate Student."""
     if x_target_student_id is None or x_target_student_id == viewer_id:
         return viewer_id, viewer_id
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.resolve_workspace_user_id(viewer_id, x_target_student_id)
     with get_connection() as conn:
         viewer = conn.execute("SELECT role FROM users WHERE id = ?", (viewer_id,)).fetchone()
         target = conn.execute("SELECT id, role FROM users WHERE id = ?", (x_target_student_id,)).fetchone()
@@ -481,7 +483,7 @@ def signup(body: SignupRequest) -> LoginResponse:
 def get_dashboard(ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.build_dashboard_state(viewer_id)
+        return supabase_repo.build_dashboard_state(viewer_id, target_id)
     return build_dashboard_state(viewer_id, target_id)
 
 
@@ -615,7 +617,7 @@ def create_topic(body: CreateTopicRequest, user_id: int = Depends(get_current_us
 def update_topic(topic_id: int, body: UpdateTopicRequest, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.update_topic(target_id, topic_id, body)
+        return supabase_repo.update_topic(viewer_id, target_id, topic_id, body)
     updates: list[str] = []
     values: list[object] = []
     for field in ("title", "category", "adviser", "ethics_code", "abstract", "phase", "progress"):
@@ -694,7 +696,7 @@ def update_publication(
 ) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.update_publication(target_id, pub_id, body)
+        return supabase_repo.update_publication(viewer_id, target_id, pub_id, body)
     updates: list[str] = []
     values: list[object] = []
     for field in (
@@ -764,7 +766,7 @@ def advance_readiness(user_id: int = Depends(get_current_user_id)) -> DashboardS
 def create_milestone(body: CreateMilestoneRequest, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.create_milestone(target_id, body)
+        return supabase_repo.create_milestone(viewer_id, target_id, body)
     with get_connection() as conn:
         conn.execute(
             """
@@ -791,6 +793,8 @@ def update_milestone(
     ctx: tuple[int, int] = Depends(get_workspace_ctx),
 ) -> DashboardState:
     viewer_id, target_id = ctx
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.update_milestone(viewer_id, target_id, milestone_id, body)
     updates: list[str] = []
     values: list[object] = []
     if body.date is not None:
@@ -823,7 +827,7 @@ def update_milestone(
 def toggle_milestone(milestone_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.toggle_milestone(target_id, milestone_id)
+        return supabase_repo.toggle_milestone(viewer_id, target_id, milestone_id)
     with get_connection() as conn:
         cur = conn.execute(
             "UPDATE milestones SET completed = CASE WHEN completed = 1 THEN 0 ELSE 1 END WHERE id = ? AND user_id = ?",
@@ -840,7 +844,7 @@ def toggle_milestone(milestone_id: int, ctx: tuple[int, int] = Depends(get_works
 def delete_milestone(milestone_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.delete_milestone(target_id, milestone_id)
+        return supabase_repo.delete_milestone(viewer_id, target_id, milestone_id)
     with get_connection() as conn:
         cur = conn.execute("DELETE FROM milestones WHERE id = ? AND user_id = ?", (milestone_id, target_id))
         if cur.rowcount == 0:
@@ -857,7 +861,7 @@ def delete_milestone(milestone_id: int, ctx: tuple[int, int] = Depends(get_works
 def create_feedback(body: CreateFeedbackRequest, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.create_feedback(target_id, body)
+        return supabase_repo.create_feedback(viewer_id, target_id, body)
     with get_connection() as conn:
         conn.execute(
             """
@@ -881,7 +885,7 @@ def create_feedback(body: CreateFeedbackRequest, ctx: tuple[int, int] = Depends(
 def acknowledge_feedback(feedback_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.acknowledge_feedback(target_id, feedback_id)
+        return supabase_repo.acknowledge_feedback(viewer_id, target_id, feedback_id)
     with get_connection() as conn:
         conn.execute(
             "UPDATE adviser_feedback SET acknowledged = 1 WHERE id = ? AND user_id = ?",
@@ -899,7 +903,7 @@ def reply_feedback(
 ) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.reply_feedback(target_id, feedback_id, body.reply.strip())
+        return supabase_repo.reply_feedback(viewer_id, target_id, feedback_id, body.reply.strip())
     with get_connection() as conn:
         conn.execute(
             "UPDATE adviser_feedback SET reply = ?, acknowledged = 1 WHERE id = ? AND user_id = ?",
@@ -913,7 +917,7 @@ def reply_feedback(
 def delete_feedback(feedback_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
     if supabase_repo.is_supabase_configured():
-        return supabase_repo.delete_feedback(target_id, feedback_id)
+        return supabase_repo.delete_feedback(viewer_id, target_id, feedback_id)
     with get_connection() as conn:
         conn.execute("DELETE FROM adviser_feedback WHERE id = ? AND user_id = ?", (feedback_id, target_id))
         conn.commit()
@@ -1025,7 +1029,7 @@ def delete_report(report_id: int, user_id: int = Depends(get_current_user_id)) -
 @app.get("/api/audit-log", response_model=list[AuditLogOut])
 def get_audit_log(user_id: int = Depends(get_current_user_id)) -> list[AuditLogOut]:
     if supabase_repo.is_supabase_configured():
-        return []
+        return supabase_repo.get_audit_log(user_id)
     with get_connection() as conn:
         rows = conn.execute(
             "SELECT id, module, action, created_at FROM audit_logs WHERE user_id = ? ORDER BY id DESC LIMIT 30",
@@ -1050,6 +1054,8 @@ def export_workspace(user_id: int = Depends(get_current_user_id)) -> DashboardSt
 @app.post("/api/consultations", response_model=DashboardState)
 def create_consultation(body: CreateConsultationRequest, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.create_consultation(viewer_id, target_id, body)
     with get_connection() as conn:
         conn.execute(
             """
@@ -1074,6 +1080,8 @@ def create_consultation(body: CreateConsultationRequest, ctx: tuple[int, int] = 
 @app.post("/api/consultations/{consultation_id}/toggle", response_model=DashboardState)
 def toggle_consultation(consultation_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.toggle_consultation(viewer_id, target_id, consultation_id)
     with get_connection() as conn:
         cur = conn.execute(
             "UPDATE consultations SET completed = CASE WHEN completed = 1 THEN 0 ELSE 1 END WHERE id = ? AND user_id = ?",
@@ -1089,6 +1097,8 @@ def toggle_consultation(consultation_id: int, ctx: tuple[int, int] = Depends(get
 @app.delete("/api/consultations/{consultation_id}", response_model=DashboardState)
 def delete_consultation(consultation_id: int, ctx: tuple[int, int] = Depends(get_workspace_ctx)) -> DashboardState:
     viewer_id, target_id = ctx
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.delete_consultation(viewer_id, target_id, consultation_id)
     with get_connection() as conn:
         cur = conn.execute("DELETE FROM consultations WHERE id = ? AND user_id = ?", (consultation_id, target_id))
         if cur.rowcount == 0:
@@ -1102,6 +1112,8 @@ def delete_consultation(consultation_id: int, ctx: tuple[int, int] = Depends(get
 
 @app.post("/api/resources", response_model=DashboardState)
 def create_resource(body: CreateResourceRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.create_resource(user_id, body)
     with get_connection() as conn:
         conn.execute(
             """
@@ -1129,6 +1141,8 @@ def update_resource(
     body: UpdateResourceRequest,
     user_id: int = Depends(get_current_user_id),
 ) -> DashboardState:
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.update_resource(user_id, resource_id, body)
     updates: list[str] = []
     values: list[object] = []
     for field in ("title", "category", "file_type", "description", "version", "content_preview"):
@@ -1150,6 +1164,8 @@ def update_resource(
 
 @app.delete("/api/resources/{resource_id}", response_model=DashboardState)
 def delete_resource(resource_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.delete_resource(user_id, resource_id)
     with get_connection() as conn:
         cur = conn.execute("DELETE FROM resources WHERE id = ? AND user_id = ?", (resource_id, user_id))
         if cur.rowcount == 0:
@@ -1163,6 +1179,8 @@ def delete_resource(resource_id: int, user_id: int = Depends(get_current_user_id
 
 @app.post("/api/users", response_model=DashboardState)
 def create_managed_user(body: CreateManagedUserRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.create_managed_user(user_id, body)
     with get_connection() as conn:
         conn.execute(
             """
@@ -1191,6 +1209,8 @@ def update_managed_user(
     body: UpdateManagedUserRequest,
     user_id: int = Depends(get_current_user_id),
 ) -> DashboardState:
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.update_managed_user(user_id, managed_id, body)
     updates: list[str] = []
     values: list[object] = []
     for field in ("role", "program", "research_progress", "research_stage", "publication_status"):
@@ -1214,6 +1234,8 @@ def update_managed_user(
 
 @app.delete("/api/users/{managed_id}", response_model=DashboardState)
 def delete_managed_user(managed_id: int, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.delete_managed_user(user_id, managed_id)
     with get_connection() as conn:
         cur = conn.execute("DELETE FROM managed_users WHERE id = ? AND user_id = ?", (managed_id, user_id))
         if cur.rowcount == 0:
@@ -1227,6 +1249,8 @@ def delete_managed_user(managed_id: int, user_id: int = Depends(get_current_user
 
 @app.post("/api/evaluations", response_model=DashboardState)
 def create_evaluation(body: CreateEvaluationRequest, user_id: int = Depends(get_current_user_id)) -> DashboardState:
+    if supabase_repo.is_supabase_configured():
+        return supabase_repo.create_evaluation(user_id, body)
     with get_connection() as conn:
         conn.execute(
             """
