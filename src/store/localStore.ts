@@ -28,6 +28,13 @@ export const DEFAULT_ACCOUNTS: LocalAccount[] = [
     program: "Master of Science in Education · Thesis Track",
   },
   {
+    email: "mc.villanueva@chmsu.edu.ph",
+    password: "Chmsu@2026",
+    full_name: "Maria Clarisse Villanueva",
+    role: "Graduate Student",
+    program: "Master of Science in Information Technology · Thesis Track",
+  },
+  {
     email: "roberto.reyes@chmsu.edu.ph",
     password: "Adviser@2026",
     full_name: "Dr. Roberto Reyes",

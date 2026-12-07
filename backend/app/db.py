@@ -256,6 +256,14 @@ def init_db() -> None:
                 "Chmsu@2026",
             ),
             (
+                "mc.villanueva@chmsu.edu.ph",
+                "Maria Clarisse Villanueva",
+                "MV",
+                "Graduate Student",
+                "Master of Science in Information Technology · Thesis Track",
+                "Chmsu@2026",
+            ),
+            (
                 "roberto.reyes@chmsu.edu.ph",
                 "Dr. Roberto Reyes",
                 "RR",

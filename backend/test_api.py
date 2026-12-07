@@ -34,9 +34,10 @@ def run_tests() -> None:
         res = client.get("/api/dashboard")
         assert res.status_code == 401
 
-        # 3. Only Graduate Student & Faculty Adviser accounts remain; other roles are rejected
+        # 3. Only Graduate Student & Faculty Adviser accounts remain (3 seeded users); other roles are rejected
         seeded_role_accounts = [
             ("jhey.ebro@chmsu.edu.ph", "Chmsu@2026", "Graduate Student"),
+            ("mc.villanueva@chmsu.edu.ph", "Chmsu@2026", "Graduate Student"),
             ("roberto.reyes@chmsu.edu.ph", "Adviser@2026", "Faculty Adviser"),
         ]
         for acct_email, acct_pw, expected_role in seeded_role_accounts:
